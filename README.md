@@ -327,6 +327,7 @@ agent-bench/
 - [docs/tokenizer-fingerprint.md](docs/tokenizer-fingerprint.md) — tokenizer/chat-template 指纹方法与 live 模式
 - [docs/datasets-quality.md](docs/datasets-quality.md) — 数据集质量与来源说明
 - [docs/roadmap.md](docs/roadmap.md) — 基于历史评测任务的改进路线图
+- [docs/competitive-analysis.md](docs/competitive-analysis.md) — 竞品（EvalScope/Inspect/promptfoo/vLLM 等）与对齐清单
 - [docs/sharing.md](docs/sharing.md) — 对外分享前检查清单
 - [docs/reports/](docs/reports/) — 实测报告（Kimi K3、DeepSeek-V4.1-Flash 等）
 - [CONTRIBUTING.md](CONTRIBUTING.md) — 贡献流程与评测器开发约定
