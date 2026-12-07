@@ -38,7 +38,11 @@ python3 tools/fetch_external_benchmarks.py --which swe,tau
 - `agent-bench perf` 可测端点性能；
 - 本目录的抓取脚本固定 revision，可复现数据。
 
-## 4. 接入步骤（下一步）
+## 4. 运行手册
+
+到环境就绪时按 [external-benchmarks-runbook.md](external-benchmarks-runbook.md) 跑（含官方 harness 命令、predictions 格式、Docker 镜像名、τ-bench 命令）。
+
+## 5. 接入步骤（下一步）
 
 1. 新增 `EvaluationType::SweBench`：输入 problem_statement，输出 patch；
 2. 容器 runner：`docker run --rm -v <repo>:/testbed swebench/sweb.eval.x86_64.<id> ...`，应用 patch → 跑指定测试 → 解析 resolved；
