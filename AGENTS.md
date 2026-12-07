@@ -140,8 +140,8 @@ agent-bench perf --base-url https://relay.example/v1 --model <model> \
   --json-out perf.json
 ```
 
-指标：延迟分位数（P50/90/95/99）、TTFT、chunk 级 ITL、TPOT、单请求 TPS、聚合 tok/s、RPS、成功率。
-支持 `--rate` 固定 RPS、`--dataset` 真实 prompt、`--warmup`、`--json-out`。
+指标：延迟分位数（P50/90/95/99）、TTFT、chunk 级 ITL、TPOT、单请求 TPS、聚合 tok/s、RPS、成功率、缓存命中率、冷/热 TTFT、均值 95% CI。
+支持 `--rate` 固定 RPS、`--dataset` 真实 prompt、`--turns` 多轮上下文、`--cache-test` prefix cache 测试、`--warmup`、`--json-out`。
 TPOT 仍是 (E2E−TTFT)/(output_tokens−1) 的近似；ITL 由 SSE delta 时间戳计算。
 
 ### 4.8 大屏

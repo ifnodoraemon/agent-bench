@@ -200,12 +200,13 @@ agent-bench analyze results/<run>/eval_results_*.json --dataset datasets
 agent-bench perf \
   --base-url https://relay.example/v1 --model deepseek-v4.1-flash \
   --api-key env:MY_KEY --concurrency 1,8,32 --requests 16 --max-tokens 128 \
-  --rate 8 --dataset datasets/foundation/knowledge_gpqa_diamond.jsonl --json-out perf.json
+  --rate 8 --dataset datasets/foundation/knowledge_gpqa_diamond.jsonl \
+  --turns 4 --cache-test --json-out perf.json
 ```
 
-输出：P50/P90/P95/P99 延迟、TTFT、**chunk 级 ITL**、TPOT、单请求 TPS、聚合 tok/s、RPS、成功率。
-支持固定 RPS（`--rate`）、dataset 驱动 prompt（`--dataset`）、warmup、JSON 落盘。
-与 EvalScope 相比仍缺：服务端 GPU/显存指标、prefix cache 与多轮压测。
+输出：P50/P90/P95/P99 延迟、TTFT、**chunk 级 ITL**、TPOT、单请求 TPS、聚合 tok/s、RPS、成功率、**缓存命中率 / 冷热 TTFT**、均值 95% CI。
+支持固定 RPS（`--rate`）、dataset 驱动 prompt（`--dataset`）、多轮上下文（`--turns`）、prefix cache 测试（`--cache-test`）、warmup、JSON 落盘。
+与 EvalScope 相比仍缺：服务端 GPU/显存/KV 指标（端点不暴露）。
 
 ### 5. 历史结果与 Elo
 

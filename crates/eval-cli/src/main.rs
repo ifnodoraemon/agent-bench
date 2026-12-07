@@ -163,6 +163,14 @@ enum Commands {
         #[arg(long, default_value_t = 42)]
         seed: u64,
 
+        /// Number of conversation turns (>=2 enables multi-turn context)
+        #[arg(long, default_value_t = 1)]
+        turns: usize,
+
+        /// Reuse a fixed prefix and vary only a suffix (prefix-cache test)
+        #[arg(long, default_value_t = false)]
+        cache_test: bool,
+
         /// Write JSON metrics to this path
         #[arg(long)]
         json_out: Option<String>,
@@ -336,6 +344,8 @@ async fn main() -> Result<()> {
             rate,
             dataset,
             seed,
+            turns,
+            cache_test,
             json_out,
         } => {
             commands::perf::execute_perf(
@@ -352,6 +362,8 @@ async fn main() -> Result<()> {
                 rate,
                 dataset,
                 seed,
+                turns,
+                cache_test,
                 json_out,
             )
             .await?;

@@ -123,9 +123,9 @@ agent-bench perf \
   --base-url https://relay.example/v1 --model deepseek-v4.1-flash \
   --api-key env:MY_KEY --concurrency 1,8,32 --requests 16 --max-tokens 128 \
   --rate 8 --dataset datasets/foundation/knowledge_gpqa_diamond.jsonl \
-  --json-out perf.json
+  --turns 4 --cache-test --json-out perf.json
 ```
 
-输出延迟 P50/P90/P95/P99、TTFT、chunk 级 ITL、TPOT、单请求 TPS、聚合 tok/s、RPS、成功率。
-`--rate` 为固定请求速率（不填则只受并发限制）；`--dataset` 用真实 prompt 长度分布替代合成文本。
+输出延迟 P50/P90/P95/P99、TTFT、chunk 级 ITL、TPOT、单请求 TPS、聚合 tok/s、RPS、成功率、缓存命中率、冷/热 TTFT、均值 95% CI。
+`--rate` 固定请求速率；`--dataset` 真实 prompt；`--turns` 多轮上下文；`--cache-test` 固定前缀 + 变化后缀测 prefix cache。
 建议先跑 `--concurrency 1,8` 观察限流，再决定正式并发。

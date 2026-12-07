@@ -18,6 +18,10 @@ struct Target {
     max_tokens: u32,
     timeout: Duration,
     use_sse: bool,
+    /// Number of conversation turns (1 = single-turn).
+    turns: usize,
+    /// Reuse a fixed prefix and vary only a suffix (cache hit test).
+    cache_test: bool,
 }
 
 /// One measured request.
@@ -27,6 +31,7 @@ struct Sample {
     ttft_ms: Option<f64>,
     output_tokens: u32,
     prompt_tokens: u32,
+    cached_tokens: u32,
     /// Inter-token latencies (ms) between consecutive streamed deltas.
     itl_ms: Vec<f64>,
     error: Option<String>,
@@ -53,7 +58,23 @@ struct LevelReport {
     requests_per_s: f64,
     total_output_tokens: u64,
     total_prompt_tokens: u64,
+    cached_prompt_tokens: u64,
+    cache_hit_rate: f64,
+    cold_ttft_ms: f64,
+    warm_ttft_p50_ms: f64,
+    latency_ci95_ms: f64,
+    ttft_ci95_ms: f64,
     errors: Vec<String>,
+}
+
+fn mean_ci95(values: &[f64]) -> f64 {
+    if values.len() < 2 {
+        return 0.0;
+    }
+    let n = values.len() as f64;
+    let mean = values.iter().sum::<f64>() / n;
+    let var = values.iter().map(|v| (v - mean).powi(2)).sum::<f64>() / (n - 1.0);
+    1.96 * (var / n).sqrt()
 }
 
 fn percentile(sorted: &[f64], p: f64) -> f64 {
@@ -79,9 +100,17 @@ fn make_prompt(tokens: usize) -> String {
 /// Streaming request with per-chunk timestamps (OpenAI Chat Completions SSE).
 async fn measure_sse(target: Arc<Target>, prompt: String) -> Sample {
     let started = Instant::now();
+    let mut messages = Vec::new();
+    for i in 1..target.turns.max(1) {
+        messages.push(
+            json!({"role": "user", "content": format!("Context turn {i}: keep this in mind.")}),
+        );
+        messages.push(json!({"role": "assistant", "content": "Acknowledged."}));
+    }
+    messages.push(json!({"role": "user", "content": prompt}));
     let body = json!({
         "model": target.model,
-        "messages": [{"role": "user", "content": prompt}],
+        "messages": messages,
         "temperature": 0.0,
         "max_tokens": target.max_tokens,
         "stream": true,
@@ -96,6 +125,7 @@ async fn measure_sse(target: Arc<Target>, prompt: String) -> Sample {
                 ttft_ms: None,
                 output_tokens: 0,
                 prompt_tokens: 0,
+                cached_tokens: 0,
                 itl_ms: Vec::new(),
                 error: Some(e.to_string()),
             }
@@ -130,6 +160,7 @@ async fn measure_sse(target: Arc<Target>, prompt: String) -> Sample {
     let mut itl = Vec::new();
     let mut output_tokens = 0u32;
     let mut prompt_tokens = 0u32;
+    let mut cached_tokens = 0u32;
     let mut seen_usage = false;
 
     loop {
@@ -162,6 +193,15 @@ async fn measure_sse(target: Arc<Target>, prompt: String) -> Sample {
             }
             if let Some(n) = usage.get("prompt_tokens").and_then(|v| v.as_u64()) {
                 prompt_tokens = n as u32;
+            }
+            for key in ["prompt_tokens_details", "input_tokens_details"] {
+                if let Some(n) = usage
+                    .get(key)
+                    .and_then(|d| d.get("cached_tokens"))
+                    .and_then(|v| v.as_u64())
+                {
+                    cached_tokens = n as u32;
+                }
             }
         }
         let Some(choice) = value.get("choices").and_then(|c| c.get(0)) else {
@@ -202,6 +242,7 @@ async fn measure_sse(target: Arc<Target>, prompt: String) -> Sample {
         ttft_ms: first_at.map(|t| (t - started).as_secs_f64() * 1000.0),
         output_tokens,
         prompt_tokens,
+        cached_tokens,
         itl_ms: itl,
         error: None,
     }
@@ -214,6 +255,7 @@ fn failed(started: Instant, error: String) -> Sample {
         ttft_ms: None,
         output_tokens: 0,
         prompt_tokens: 0,
+        cached_tokens: 0,
         itl_ms: Vec::new(),
         error: Some(error),
     }
@@ -230,6 +272,7 @@ async fn measure_client(client: Arc<dyn ModelClient>, prompt: String, timeout: D
             ttft_ms: resp.ttft.map(|d| d.as_secs_f64() * 1000.0),
             output_tokens: resp.usage.completion_tokens,
             prompt_tokens: resp.usage.prompt_tokens,
+            cached_tokens: 0,
             itl_ms: Vec::new(),
             error: None,
         },
@@ -261,7 +304,13 @@ async fn run_level(
         let client = Arc::clone(&client);
         let target = Arc::clone(&target);
         let sem = Arc::clone(&semaphore);
-        let prompt = prompts[i % prompts.len().max(1)].clone();
+        let base_prompt = prompts[i % prompts.len().max(1)].clone();
+        let prompt = if target.cache_test {
+            // Same prefix, different suffix -> exercises prefix cache.
+            format!("{base_prompt}\n\nUnique request id: {i}")
+        } else {
+            base_prompt
+        };
         set.spawn(async move {
             let _permit = sem.acquire().await.ok();
             if target.use_sse {
@@ -320,6 +369,22 @@ async fn run_level(
             / ok.len() as f64
     };
 
+    let total_cached: u64 = ok.iter().map(|s| s.cached_tokens as u64).sum();
+    let cache_hit_rate = if total_in == 0 {
+        0.0
+    } else {
+        total_cached as f64 / total_in as f64
+    };
+    let ttft_values: Vec<f64> = ok.iter().filter_map(|s| s.ttft_ms).collect();
+    let (cold_ttft, warm_ttft) = if ttft_values.len() >= 2 {
+        let mut rest = ttft_values[1..].to_vec();
+        rest.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+        (ttft_values[0], percentile(&rest, 50.0))
+    } else {
+        (ttft_values.first().copied().unwrap_or(0.0), 0.0)
+    };
+    let lat_values: Vec<f64> = ok.iter().map(|s| s.e2e_ms).collect();
+
     LevelReport {
         concurrency: level,
         target_rps: rate,
@@ -345,6 +410,12 @@ async fn run_level(
         requests_per_s: ok.len() as f64 / wall_s,
         total_output_tokens: total_out,
         total_prompt_tokens: total_in,
+        cached_prompt_tokens: total_cached,
+        cache_hit_rate,
+        cold_ttft_ms: cold_ttft,
+        warm_ttft_p50_ms: warm_ttft,
+        latency_ci95_ms: mean_ci95(&lat_values),
+        ttft_ci95_ms: mean_ci95(&ttft_values),
         errors: samples
             .iter()
             .filter(|s| !s.ok)
@@ -356,20 +427,27 @@ async fn run_level(
 
 fn render_table(reports: &[LevelReport]) -> String {
     let mut out = String::new();
-    out.push_str("| 并发 | 目标RPS | 请求 | 成功 | 墙钟 | P50 | P95 | P99 | TTFT P50 | TTFT P95 | TPOT | ITL P50 | ITL P95 | TPS/请求 | 聚合 tok/s | RPS |\n");
+    out.push_str("| 并发 | 目标RPS | 请求 | 成功 | 墙钟 | P50 | P95 | P99 | TTFT P50 | TTFT P95 | TPOT | ITL P50 | ITL P95 | TPS/请求 | 聚合 tok/s | RPS | 缓存命中 | 冷 TTFT | 热 TTFT |\n");
     out.push_str(
-        "|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|\n",
+        "|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|\n",
     );
     for r in reports {
+        let rps_label = r
+            .target_rps
+            .map(|v| format!("{v:.1}"))
+            .unwrap_or_else(|| "-".to_string());
+        let cache = format!("{:.1}%", r.cache_hit_rate * 100.0);
+        let cold = format!("{:.0}ms", r.cold_ttft_ms);
+        let warm = format!("{:.0}ms", r.warm_ttft_p50_ms);
         out.push_str(&format!(
-            "| {} | {} | {} | {} | {:.2}s | {:.0}ms | {:.0}ms | {:.0}ms | {:.0}ms | {:.0}ms | {:.1}ms | {:.1}ms | {:.1}ms | {:.1} | {:.1} | {:.2} |\n",
-            r.concurrency,
-            r.target_rps.map(|v| format!("{v:.1}")).unwrap_or_else(|| "-".to_string()),
+            "| {} | {} | {} | {} | {:.2}s | {:.0}ms | {:.0}ms | {:.0}ms | {:.0}ms | {:.0}ms | {:.1}ms | {:.1}ms | {:.1}ms | {:.1} | {:.1} | {:.2} | {} | {} | {} |\n",
+            r.concurrency, rps_label,
             r.requests, r.success, r.wall_s,
             r.latency_p50_ms, r.latency_p95_ms, r.latency_p99_ms,
             r.ttft_p50_ms, r.ttft_p95_ms, r.tpot_ms,
             r.itl_p50_ms, r.itl_p95_ms,
-            r.tps_per_request, r.output_tok_per_s, r.requests_per_s
+            r.tps_per_request, r.output_tok_per_s, r.requests_per_s,
+            cache, cold, warm
         ));
     }
     out
@@ -405,6 +483,8 @@ pub async fn execute_perf(
     rate: Option<f64>,
     dataset: Option<String>,
     seed: u64,
+    turns: usize,
+    cache_test: bool,
     json_out: Option<String>,
 ) -> Result<()> {
     let key = if let Some(var) = api_key.strip_prefix("env:") {
@@ -445,6 +525,8 @@ pub async fn execute_perf(
         max_tokens,
         timeout: Duration::from_secs(timeout_s),
         use_sse: proto == ApiProtocol::OpenAiChat,
+        turns: turns.max(1),
+        cache_test,
     });
 
     println!("== endpoint performance ==");
@@ -462,7 +544,11 @@ pub async fn execute_perf(
         rate.map(|r| format!("{r} req/s (fixed)"))
             .unwrap_or_else(|| "unbounded (concurrency-limited)".to_string())
     );
-    println!("  warmup   : {warmup}");
+    println!(
+        "  warmup   : {warmup}, turns: {}, cache_test: {}",
+        turns.max(1),
+        cache_test
+    );
 
     for i in 0..warmup {
         let prompt = prompts[i % prompts.len()].clone();
@@ -524,6 +610,12 @@ pub async fn execute_perf(
             "requests_per_s": r.requests_per_s,
             "total_output_tokens": r.total_output_tokens,
             "total_prompt_tokens": r.total_prompt_tokens,
+            "cached_prompt_tokens": r.cached_prompt_tokens,
+            "cache_hit_rate": r.cache_hit_rate,
+            "cold_ttft_ms": r.cold_ttft_ms,
+            "warm_ttft_p50_ms": r.warm_ttft_p50_ms,
+            "latency_ci95_ms": r.latency_ci95_ms,
+            "ttft_ci95_ms": r.ttft_ci95_ms,
             "errors": r.errors,
         })).collect::<Vec<_>>(),
         "note": "ITL is measured from SSE delta timestamps; TPOT is (E2E-TTFT)/(output_tokens-1).",
@@ -546,6 +638,12 @@ mod tests {
         assert_eq!(percentile(&[10.0], 95.0), 10.0);
         assert_eq!(percentile(&[1.0, 2.0, 3.0, 4.0], 50.0), 3.0);
         assert_eq!(percentile(&[1.0, 2.0, 3.0, 4.0], 100.0), 4.0);
+    }
+
+    #[test]
+    fn ci_is_zero_with_single_sample() {
+        assert_eq!(mean_ci95(&[10.0]), 0.0);
+        assert!(mean_ci95(&[10.0, 12.0, 11.0]) > 0.0);
     }
 
     #[test]
