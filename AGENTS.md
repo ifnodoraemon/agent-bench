@@ -156,13 +156,25 @@ agent-bench perf --base-url https://relay.example/v1 --model <model> \
 支持 `--rate` 固定 RPS、`--dataset` 真实 prompt、`--turns` 多轮上下文、`--cache-test` prefix cache 测试、`--warmup`、`--json-out`。
 TPOT 仍是 (E2E−TTFT)/(output_tokens−1) 的近似；ITL 由 SSE delta 时间戳计算。
 
-### 4.9 大屏
+### 4.10 大屏
 
 ```bash
 cargo run --bin agent-bench -- dashboard --port 5173 --results results/
 ```
 
 默认只绑 `127.0.0.1`，启动后打印带一次性 token 的 URL；自定义端点需 `--allow-custom-endpoints`。
+
+### 4.9 成本/追踪导出与安全探针
+
+```bash
+# 每个 case 一条 OTel 风格 JSONL span（模型、token、成本、error.kind、耗时）
+agent-bench run -c eval_config.toml --trace-out results/traces.jsonl
+
+# 轻量安全 smoke（jailbreak/injection/系统提示词泄露；非 benchmark）
+python3 tools/safety_probe.py --base-url https://relay.example/v1 \
+  --model <model> --api-key env:KEY --json-out safety.json
+```
+
 
 ## 5. 已知坑（踩过，别再踩）
 

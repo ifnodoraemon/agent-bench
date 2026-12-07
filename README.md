@@ -334,6 +334,8 @@ agent-bench/
 - [docs/roadmap.md](docs/roadmap.md) — 基于历史评测任务的改进路线图
 - [docs/competitive-analysis.md](docs/competitive-analysis.md) — 竞品（EvalScope/Inspect/promptfoo/vLLM 等）与对齐清单
 - `tools/contamination_check.py` — 数据集与参考语料的 n-gram 重叠检测（污染信号）
+- `tools/safety_probe.py` — 轻量安全探针（jailbreak/injection/泄露，内部 smoke，非 benchmark）
+- `--trace-out <jsonl>` — 每个 case 导出一条 OTel 风格 span（成本/追踪管道）
 - [docs/sharing.md](docs/sharing.md) — 对外分享前检查清单
 - [docs/reports/](docs/reports/) — 实测报告（Kimi K3、DeepSeek-V4.1-Flash 等）
 - [CONTRIBUTING.md](CONTRIBUTING.md) — 贡献流程与评测器开发约定

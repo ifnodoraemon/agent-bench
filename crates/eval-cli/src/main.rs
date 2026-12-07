@@ -82,6 +82,10 @@ enum Commands {
         /// Run built-in mock models when no real model is configured (demo only)
         #[arg(long = "mock", default_value_t = false)]
         mock: bool,
+
+        /// Export one OTel-style JSONL span per case (cost/trace pipeline)
+        #[arg(long)]
+        trace_out: Option<String>,
     },
 
     /// Re-score saved model outputs with current deterministic evaluators (no model calls)
@@ -305,6 +309,7 @@ async fn main() -> Result<()> {
             concurrency,
             output_dir,
             mock,
+            trace_out,
         } => {
             commands::run::execute_run(
                 config,
@@ -322,6 +327,7 @@ async fn main() -> Result<()> {
                 concurrency,
                 output_dir,
                 mock,
+                trace_out,
             )
             .await?;
         }

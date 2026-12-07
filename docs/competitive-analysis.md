@@ -38,9 +38,10 @@
 
 ## 3. 对齐清单（按优先级）
 
-> 状态（2026-12-07）：P0-2 回归门禁 ✅、P0-3 judge 重复一致性 ✅、P0-5 污染检测工具 ✅；
-> P0-1（pass@k/CI）部分（compare 已带 bootstrap CI + McNemar），P0-4 数据面受网络限制未完成；
-> P1 尚未开始。
+> 状态（2026-12-07）：P0-2 回归门禁 ✅、P0-3 judge 重复一致性 ✅、P0-5 污染检测 ✅；
+> P1-5 样本 trace 查看 ✅（CaseInspector）、P1-4 安全探针 ✅（内部 smoke，非 benchmark）、P1-6 成本/OTel JSONL ✅；
+> P0-1（pass@k）部分（CI/McNemar 已有），P0-4 数据面受网络限制未完成；
+> P1-1/2/3（SWE/终端、τ/MCP、外部 Agent bridge）依赖 Docker/K8s/镜像与外部进程协议，未开始。
 
 ### P0 — 直接影响“分数可不可信”
 

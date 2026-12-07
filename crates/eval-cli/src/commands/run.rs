@@ -46,6 +46,7 @@ pub async fn execute_run(
     concurrency_override: Option<usize>,
     output_dir_override: Option<String>,
     allow_mock: bool,
+    trace_out: Option<String>,
 ) -> Result<()> {
     // 1. Load config file if available, or use defaults
     let config_path_for_manifest = config_path.clone();
@@ -243,6 +244,9 @@ pub async fn execute_run(
         ModelBenchmarkSummary::compute_head_to_head_elo(&mut summaries);
         attach_manifest(&mut summaries, config_path_for_manifest.as_deref());
         save_and_display_results(&summaries, &output_dir, &config.benchmark)?;
+        if let Some(path) = trace_out.as_deref() {
+            export_traces(&summaries, path)?;
+        }
         if !failures.is_empty() {
             anyhow::bail!(
                 "{} model(s) failed: {}",
@@ -307,6 +311,9 @@ pub async fn execute_run(
     // Persist successful models first; then report the failed models with a
     // non-zero exit so CI cannot mistake a partial matrix for a complete one.
     save_and_display_results(&summaries, &output_dir, &config.benchmark)?;
+    if let Some(path) = trace_out.as_deref() {
+        export_traces(&summaries, path)?;
+    }
     if !failures.is_empty() {
         anyhow::bail!(
             "{} model(s) failed and were not written as complete results: {}",
@@ -321,6 +328,51 @@ pub async fn execute_run(
 /// Cancelled cases carry an `error`, so `--resume-failed` can rerun them.
 /// Persist a resumable partial summary every 50 completed cases. The file is
 /// written atomically and can be passed to `--resume-failed` after a crash.
+/// Export one OTel-style JSONL span per case for cost/trace pipelines.
+fn export_traces(summaries: &[ModelBenchmarkSummary], path: &str) -> Result<()> {
+    use std::io::Write;
+    let mut file =
+        fs::File::create(path).with_context(|| format!("failed to create trace file {path}"))?;
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_nanos();
+    let mut count = 0usize;
+    for summary in summaries {
+        let trace_id = summary
+            .manifest
+            .as_ref()
+            .map(|m| m.run_id.clone())
+            .unwrap_or_else(|| summary.model_id.clone());
+        for case in &summary.case_results {
+            let span = serde_json::json!({
+                "trace_id": trace_id,
+                "span_id": format!("{}-{}", summary.model_id, case.test_case_id),
+                "name": "llm.eval.case",
+                "timestamp_unix_nano": now,
+                "duration_ms": case.latency_ms,
+                "attributes": {
+                    "model.id": summary.model_id,
+                    "model.name": summary.model_name,
+                    "case.id": case.test_case_id,
+                    "case.category": case.category.as_str(),
+                    "eval.passed": case.passed,
+                    "eval.score": case.score,
+                    "usage.prompt_tokens": case.prompt_tokens,
+                    "usage.completion_tokens": case.completion_tokens,
+                    "cost.usd": case.cost_usd,
+                    "error.kind": case.error_kind().map(|k| k.as_str()),
+                    "error.message": case.error,
+                }
+            });
+            writeln!(file, "{}", serde_json::to_string(&span)?)?;
+            count += 1;
+        }
+    }
+    println!("🧵 Exported {count} trace span(s) to {path}");
+    Ok(())
+}
+
 fn install_checkpoint(
     orchestrator: BenchmarkOrchestrator,
     output_dir: &str,
