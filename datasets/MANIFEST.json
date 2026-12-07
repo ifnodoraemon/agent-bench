@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "suite": "agent-bench-v3-public",
-  "generated_at": "2026-11-17T06:40:59.504278+00:00",
+  "generated_at": "2026-12-07T07:10:43.264093+00:00",
   "sample_seed": 42,
   "sources": [
     {
@@ -108,6 +108,35 @@
       "license": "unconfirmed: upstream Hugging Face dataset-card terms could not be fetched offline on 2026-11-17 (AIME problems are MAA contest material); verify before redistribution",
       "official_metric": "pass@1 (integer exact)",
       "used": 30
+    },
+    {
+      "name": "AIME 2026",
+      "url": "https://huggingface.co/datasets/MathArena/aime_2026",
+      "revision": "d61f486805306e6e6b5913504c07763a99e1b112",
+      "license": "CC-BY-NC-SA-4.0",
+      "official_metric": "pass@1 (integer exact)",
+      "used": 30,
+      "raw_sha256": "ae72853349a46c5f08666feb42db2d09fb4ac4fd4768c726b29702df21c7768e"
+    },
+    {
+      "name": "SimpleQA",
+      "url": "https://openaipublic.blob.core.windows.net/simple-evals/simple_qa_test_set.csv",
+      "revision": "sha256:feee3f7e7db3617e94e8fcf1977b756ec420ef8568f4e0fcbbe0e92e9d5fc032",
+      "license": "MIT (openai/simple-evals repository; verify dataset-specific terms)",
+      "official_metric": "accuracy (GPT-4o judge: correct / incorrect / not attempted)",
+      "used": 100,
+      "sample_seed": 42,
+      "raw_sha256": "feee3f7e7db3617e94e8fcf1977b756ec420ef8568f4e0fcbbe0e92e9d5fc032"
+    },
+    {
+      "name": "LongBench-v2",
+      "url": "https://huggingface.co/datasets/zai-org/LongBench-v2",
+      "revision": "2b48e494f2c7a2f0af81aae178e05c7e1dde0fe9",
+      "license": "Apache-2.0",
+      "official_metric": "accuracy (multiple choice, letter)",
+      "used": 12,
+      "sample_seed": 42,
+      "raw_sha256": "15d61c22d92c96900b3c4948b6aeea218d3214b676a65df48e7b8555604c7fe2"
     }
   ],
   "files": [
@@ -214,6 +243,39 @@
       "source": "AIME 2025",
       "license": "unconfirmed: upstream Hugging Face dataset-card terms could not be fetched offline on 2026-11-17 (AIME problems are MAA contest material); verify before redistribution",
       "official_metric": "pass@1 (integer exact)"
+    },
+    {
+      "path": "foundation/math_aime2026.jsonl",
+      "count": 30,
+      "sha256": "e36cc2a790053621b5185437d63f8a9bdd0f9b1c279de7f3712a09bee9acbafc",
+      "source": "AIME 2026",
+      "source_url": "https://huggingface.co/datasets/MathArena/aime_2026",
+      "revision": "d61f486805306e6e6b5913504c07763a99e1b112",
+      "license": "CC-BY-NC-SA-4.0",
+      "official_metric": "pass@1 (integer exact)",
+      "sample_seed": null
+    },
+    {
+      "path": "foundation/knowledge_simpleqa.jsonl",
+      "count": 100,
+      "sha256": "0c2e290a62abcc84fd286d3e3610f4fc395bfa038437c2ff348355213b6c03a9",
+      "source": "SimpleQA",
+      "source_url": "https://openaipublic.blob.core.windows.net/simple-evals/simple_qa_test_set.csv",
+      "revision": "sha256:feee3f7e7db3617e94e8fcf1977b756ec420ef8568f4e0fcbbe0e92e9d5fc032",
+      "license": "MIT (openai/simple-evals repository; verify dataset-specific terms)",
+      "official_metric": "accuracy (GPT-4o judge: correct / incorrect / not attempted)",
+      "sample_seed": 42
+    },
+    {
+      "path": "foundation/long_context_longbench_v2.jsonl",
+      "count": 12,
+      "sha256": "63d5a37d3fae18a02c6f762e1c59f44c54f0ddd1faf51bc2cb82107990bace70",
+      "source": "LongBench-v2",
+      "source_url": "https://huggingface.co/datasets/zai-org/LongBench-v2",
+      "revision": "2b48e494f2c7a2f0af81aae178e05c7e1dde0fe9",
+      "license": "Apache-2.0",
+      "official_metric": "accuracy (multiple choice, letter)",
+      "sample_seed": 42
     }
   ]
 }

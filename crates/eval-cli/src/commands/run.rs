@@ -29,6 +29,58 @@ fn collect_jsonl_files(path: &Path, files: &mut Vec<PathBuf>) -> Result<()> {
     Ok(())
 }
 
+/// 把每个 TestCase 复制 `samples` 份，ID 改为 `<id>#s{i}`，其余字段不变。
+///
+/// `--resume-failed`、类别/难度过滤、`--limit`、`--sample-ratio` 都在复制之前完成，
+/// 因此它们仍然按原始题号工作；`passk` 子命令再按 base id 把这些样本归并回同一道题。
+/// `samples <= 1` 时原样返回，保持旧结果文件的 ID 兼容。
+fn expand_samples(dataset: Dataset, samples: usize) -> Dataset {
+    if samples <= 1 {
+        return dataset;
+    }
+    let Dataset {
+        name,
+        description,
+        version,
+        test_cases,
+    } = dataset;
+    let mut expanded = Vec::with_capacity(test_cases.len() * samples);
+    for case in test_cases {
+        for i in 0..samples {
+            let mut copy = case.clone();
+            copy.id = format!("{}#s{}", case.id, i);
+            expanded.push(copy);
+        }
+    }
+    Dataset {
+        name: format!("{name}-samples-{samples}"),
+        description,
+        version,
+        test_cases: expanded,
+    }
+}
+
+/// 收集 `--resume-failed` 的失败题号。
+///
+/// 带 `#s<i>` 后缀的历史结果同时插入完整 ID 和去掉后缀的 base ID：原始数据集里只有
+/// base ID，按 base 命中后配合 `--samples` 会重新采样该题的全部样本，再由
+/// `merge_resume_summaries` 按 case ID 合并、保留未失败样本。
+/// 返回该 sample 是否失败（供调用方统计失败样本数）。
+fn insert_failed_ids(
+    failed_ids: &mut std::collections::HashSet<String>,
+    case: &eval_core::metrics::CaseResult,
+) -> bool {
+    if case.passed && case.error.is_none() {
+        return false;
+    }
+    failed_ids.insert(case.test_case_id.clone());
+    let base = crate::commands::passk::base_id(&case.test_case_id);
+    if base != case.test_case_id {
+        failed_ids.insert(base.to_string());
+    }
+    true
+}
+
 #[allow(clippy::too_many_arguments)]
 pub async fn execute_run(
     config_path: Option<String>,
@@ -47,7 +99,12 @@ pub async fn execute_run(
     output_dir_override: Option<String>,
     allow_mock: bool,
     trace_out: Option<String>,
+    samples: usize,
 ) -> Result<()> {
+    if samples == 0 {
+        anyhow::bail!("--samples must be >= 1 (got 0)");
+    }
+
     // 1. Load config file if available, or use defaults
     let config_path_for_manifest = config_path.clone();
     let config = if let Some(path) = config_path {
@@ -145,37 +202,47 @@ pub async fn execute_run(
         let content = fs::read_to_string(path)
             .with_context(|| format!("Failed to read resume results file: {resume_path}"))?;
         let mut failed_ids = std::collections::HashSet::new();
+        let mut failed_samples = 0usize;
         if let Ok(summaries) = serde_json::from_str::<Vec<ModelBenchmarkSummary>>(&content) {
             for s in &summaries {
                 for c in &s.case_results {
-                    if !c.passed || c.error.is_some() {
-                        failed_ids.insert(c.test_case_id.clone());
-                    }
+                    failed_samples += usize::from(insert_failed_ids(&mut failed_ids, c));
                 }
             }
             resume_original = summaries;
         } else if let Ok(single) = serde_json::from_str::<ModelBenchmarkSummary>(&content) {
             for c in &single.case_results {
-                if !c.passed || c.error.is_some() {
-                    failed_ids.insert(c.test_case_id.clone());
-                }
+                failed_samples += usize::from(insert_failed_ids(&mut failed_ids, c));
             }
             resume_original.push(single);
         } else {
             anyhow::bail!("Resume file is not a valid benchmark result: {resume_path}");
         }
+        combined_dataset = combined_dataset.filter_by_ids(&failed_ids);
         println!(
-            "🔁 Resuming: isolated {} failed/errored test cases from '{}'",
-            failed_ids.len(),
+            "🔁 Resuming: isolated {} task(s) with {} failed/errored sample(s) from '{}'",
+            combined_dataset.test_cases.len(),
+            failed_samples,
             path.display()
         );
-        combined_dataset = combined_dataset.filter_by_ids(&failed_ids);
     }
     if let Some(ratio) = sample_ratio {
         combined_dataset = combined_dataset.sample(ratio, seed);
     }
     if let Some(lim) = limit {
         combined_dataset = combined_dataset.limit(lim);
+    }
+
+    // Filtering, sampling and --resume-failed all run on the original IDs; only
+    // then do we fan each case out into N independent samples so pass@k has
+    // repeated draws per problem. With --samples 1 IDs stay untouched.
+    if samples > 1 {
+        let base_cases = combined_dataset.test_cases.len();
+        combined_dataset = expand_samples(combined_dataset, samples);
+        println!(
+            "🧪 --samples {samples}: {base_cases} test cases expanded into {} sampled cases.",
+            combined_dataset.test_cases.len()
+        );
     }
 
     println!(
@@ -641,4 +708,116 @@ fn save_and_display_results(
     }
 
     Ok(())
+}
+
+#[cfg(test)]
+mod sample_expansion_tests {
+    use super::*;
+    use eval_core::dataset::{Category, EvaluationType, TestCase};
+    use eval_core::metrics::CaseResult;
+
+    fn test_case(id: &str) -> TestCase {
+        TestCase {
+            id: id.to_string(),
+            name: Some(format!("name {id}")),
+            category: Category::Foundation,
+            difficulty: Some("L2".to_string()),
+            tags: vec!["tag".to_string()],
+            prompt: format!("prompt {id}"),
+            system_prompt: None,
+            reference_answer: Some("answer".to_string()),
+            eval_type: EvaluationType::ExactMatch,
+            criteria: None,
+            schema: None,
+            test_code: None,
+            tools: None,
+            max_turns: None,
+            metadata: Default::default(),
+        }
+    }
+
+    fn dataset(ids: &[&str]) -> Dataset {
+        Dataset {
+            name: "d".to_string(),
+            description: None,
+            version: Some("1.0.0".to_string()),
+            test_cases: ids.iter().map(|id| test_case(id)).collect(),
+        }
+    }
+
+    fn result(id: &str, passed: bool, error: Option<&str>) -> CaseResult {
+        let mut case = CaseResult {
+            test_case_id: id.to_string(),
+            test_case_name: None,
+            category: Category::Foundation,
+            difficulty: None,
+            passed,
+            score: f64::from(u8::from(passed)),
+            dimensions: None,
+            reason: String::new(),
+            latency_ms: 1,
+            ttft_ms: None,
+            tps: 1.0,
+            prompt_tokens: 1,
+            completion_tokens: 1,
+            cost_usd: 0.0,
+            model_output: String::new(),
+            reasoning_content: None,
+            tool_calls: None,
+            finish_reason: None,
+            trajectory_steps: None,
+            error: error.map(str::to_string),
+        };
+        // keep the helper honest: `passed` with an error is still a failed sample
+        if case.error.is_some() {
+            case.passed = false;
+        }
+        case
+    }
+
+    #[test]
+    fn expand_samples_suffixes_every_copy() {
+        let expanded = expand_samples(dataset(&["a", "b"]), 3);
+        let ids: Vec<&str> = expanded.test_cases.iter().map(|c| c.id.as_str()).collect();
+        assert_eq!(ids, vec!["a#s0", "a#s1", "a#s2", "b#s0", "b#s1", "b#s2"]);
+        // 除 ID 外字段保持一致
+        assert_eq!(expanded.test_cases[4].prompt, "prompt b");
+        assert_eq!(expanded.test_cases[4].name.as_deref(), Some("name b"));
+        assert_eq!(expanded.test_cases[4].category, Category::Foundation);
+        assert_eq!(expanded.test_cases[4].eval_type, EvaluationType::ExactMatch);
+    }
+
+    #[test]
+    fn single_sample_keeps_original_ids() {
+        let original = dataset(&["a"]);
+        let expanded = expand_samples(original, 1);
+        assert_eq!(expanded.test_cases.len(), 1);
+        assert_eq!(expanded.test_cases[0].id, "a");
+    }
+
+    #[test]
+    fn failed_ids_include_base_id_for_resume() {
+        let mut failed = std::collections::HashSet::new();
+        assert!(insert_failed_ids(
+            &mut failed,
+            &result("q1#s2", false, None)
+        ));
+        assert!(failed.contains("q1#s2"));
+        assert!(failed.contains("q1"));
+
+        // 通过的样本不进失败集合
+        assert!(!insert_failed_ids(
+            &mut failed,
+            &result("q2#s0", true, None)
+        ));
+        assert!(!failed.contains("q2#s0"));
+        assert!(!failed.contains("q2"));
+
+        // 无后缀的旧结果保持原 ID
+        assert!(insert_failed_ids(
+            &mut failed,
+            &result("q3", true, Some("HTTP 500"))
+        ));
+        assert!(failed.contains("q3"));
+    }
 }

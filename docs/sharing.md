@@ -16,7 +16,7 @@
 | M2 | 扩展 `.gitignore`：`eval_config.*.toml`、`申报材料/`、`*.docx`、`datasets_extra/` | ✅ 已完成 | 防止 `git add -A` 误带内部材料 |
 | M3 | 明文密钥改 `env:`（`eval_gpustack.toml` 的内网 IP + 4 个 key） | ✅ 已完成 | **仍建议到 GPUStack 后台轮换这 4 个 key**（曾以明文落盘） |
 | M4 | 新增 `AGENTS.md`（AI 代理指南） | ✅ 已完成 | 告诉 Claude Code/Codex/Cursor 怎么构建、评测、避坑 |
-| M5 | 提交工作区，让 clone 与 README/1,742 条一致 | ⬜ **待执行** | 见 §2 命令 |
+| M5 | 提交工作区，让 clone 与 README/1,884 条一致 | ⬜ **待执行** | 见 §2 命令 |
 | M6 | 把复现所需但未跟踪的文件纳入版本库 | ⬜ **待执行** | `tools/*.py`、`research/`、`docs/reports/`、`analysis/tokenizer/`、GPQA/AIME JSONL |
 | M7 | 确认 GitHub 远端归属（个人账号 vs 组织） | ⬜ 待确认 | 当前 `origin = github.com/ifnodoraemon/agent-bench` |
 | M8 | **不要 `zip -r` 整个工作区** | ⚠️ 注意 | 用 `git archive -o share.zip HEAD`；工作区含 `results/`(177MB)、`target/`、`申报材料/` |
@@ -53,7 +53,7 @@ git archive -o /tmp/agent-bench-share.zip HEAD
 | S2 | 修正 Node 版本声明 | ✅ 已完成 | Node ≥20.19 / ≥22.12；`web/package.json` 同步 `engines` |
 | S3 | 新增排障文档 | ✅ 已完成 | `docs/troubleshooting.md`（bwrap userns、`env:`、UA 403、CDN） |
 | S4 | 新增 `CONTRIBUTING.md` / `SECURITY.md` | ✅ 已完成 | 门禁、评测器约定、漏洞上报、已知边界 |
-| S5 | 更新大屏截图 | ⬜ 待做 | 现有截图是 2026-08，题目数与 UI 均过时；用真实 1,742 条重截 |
+| S5 | 更新大屏截图 | ⬜ 待做 | 现有截图是 2026-08，题目数与 UI 均过时；用真实 1,884 条重截 |
 | S6 | AIME 许可风险 | ⚠️ 注意 | 上游 revision/license 未核实，对外版建议移除或显式标注 |
 | S7 | 截图/README 去内部化 | ⬜ 待做 | 把内部模型名（`glm-5.2-fp8` 等）替换为公开/mock 名称 |
 | S8 | 离线资源 | ⬜ 可选 | HTML 图表依赖 CDN、字体依赖 Google Fonts |

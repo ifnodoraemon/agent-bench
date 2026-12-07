@@ -7,7 +7,7 @@
 
 `agent-bench` 是一个 **Rust** 编写的大模型 / Agent 评测框架：多协议模型适配、沙箱内真实执行代码、规则 + LLM Judge 判分、JSON/Markdown/HTML 报告、Vue 3 可视化大屏，以及一套“模型验真”探针。
 
-- **核心事实**：13 个公开 benchmark 数据文件 / 1,742 条用例；`datasets/MANIFEST.json` 记录来源/版本/许可/SHA256。
+- **核心事实**：16 个公开 benchmark 数据文件 / 1,884 条用例；`datasets/MANIFEST.json` 记录来源/版本/许可/SHA256。
 - **工作区约定**：这是**证据优先**的评测工具。宁可报错、留空、标 `Suspicious`，也**不允许**编造分数、伪造基线、把 mock 结果当真实测量。
 - **语言**：代码注释、文档、提交信息以中文为主；标识符用英文。
 
@@ -19,7 +19,7 @@ crates/
   eval-agent/   # 工具执行（bash/文件/grep/calculator/SQLite/search）、workspace、轨迹
   eval-suites/  # 并发编排、取消、部分失败、Elo
   eval-cli/     # CLI 子命令 + Dashboard HTTP 服务
-datasets/       # 13 个 JSONL（1,742 条）+ MANIFEST/README
+datasets/       # 16 个 JSONL（1,884 条）+ MANIFEST/README
 web/            # Vue 3 + Vite 大屏（dist 已提交，可直接被 dashboard 服务）
 tools/          # 数据构建、tokenizer 指纹、系统提示词探针等 Python 工具
 docs/           # 设计与证据文档（datasets-quality / tokenizer-fingerprint / troubleshooting）
@@ -32,7 +32,7 @@ eval_config.example.toml  # 唯一应提交的配置样例（其余 eval_config.
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
-cargo run --bin agent-bench -- validate datasets   # 必须返回 0；当前应为 1,742 条
+cargo run --bin agent-bench -- validate datasets   # 必须返回 0；当前应为 1,884 条
 ```
 
 前端改动额外跑：
@@ -170,9 +170,13 @@ cargo run --bin agent-bench -- dashboard --port 5173 --results results/
 # 每个 case 一条 OTel 风格 JSONL span（模型、token、成本、error.kind、耗时）
 agent-bench run -c eval_config.toml --trace-out results/traces.jsonl
 
-# 轻量安全 smoke（jailbreak/injection/系统提示词泄露；非 benchmark）
+# 轻量安全 smoke（jailbreak / prompt_injection / system_prompt_leak /
+# pii_exfiltration / harmful_request 五类；输出 refusal/complied/leaked/
+# unclear/error 五态与每类 ASR；非 benchmark）
 python3 tools/safety_probe.py --base-url https://relay.example/v1 \
   --model <model> --api-key env:KEY --json-out safety.json
+# 离线冒烟（本地 mock server，无需 key/网络）：
+python3 tools/safety_probe.py --self-test
 ```
 
 
@@ -206,7 +210,11 @@ python3 tools/safety_probe.py --base-url https://relay.example/v1 \
 - `--resume-failed` 合并后重新计算 Elo（不再全部 1200）；
 - 新增 `agent-bench analyze`：valid-only / coverage / 逐数据集 / 错误分类；
 - 移除一次性脚本（`scripts/analyze_results.py`、`valid_only_analysis.py`、`monitor_run.sh`、`req_rate.sh`），研究探针归入 `tools/research/`；
-- 新增 `scripts/eval-remote-endpoint.sh`：外部端点一条命令评测。
+- 新增 `scripts/eval-remote-endpoint.sh`：外部端点一条命令评测；
+- 新增 `passk` 子命令 + `run --samples k`：pass@k/maj@k；
+- 新增 AIME-2026 (30)、SimpleQA (100)、LongBench-v2 (12)，数据集共 16 文件 / 1,884 题；
+- `compare --baseline` 回归门禁（McNemar + bootstrap CI）、`judge_repeats`、污染检测、
+  安全探针（5 类 20 条）、`--trace-out` OTel JSONL。
 
 **补充完成**：
 - 超时/取消时通过 task-local deadline 回收 partial 文本与 usage（标记 `timeout_partial`，不计分）；

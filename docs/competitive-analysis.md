@@ -29,7 +29,7 @@
 
 `agent-bench` 是 Rust 实现的**证据优先**评测框架，已有：
 
-- 13 个公开 benchmark / 1,742 题，数据血缘（MANIFEST：URL/revision/license/SHA256）；
+- 16 个公开 benchmark / 1,884 题，数据血缘（MANIFEST：URL/revision/license/SHA256）；
 - 多协议（OpenAI Chat/Responses、Anthropic、Gemini）+ bwrap 沙箱 + 真实代码执行；
 - 确定性 evaluator 优先 + Judge + **valid_accuracy/coverage/错误分类**；
 - **模型验真**：行为探针 + tokenizer/chat-template 指纹（主流工具都不做中转验真，这是差异点）；
@@ -40,7 +40,7 @@
 
 > 状态（2026-12-07）：P0-2 回归门禁 ✅、P0-3 judge 重复一致性 ✅、P0-5 污染检测 ✅；
 > P1-5 样本 trace 查看 ✅（CaseInspector）、P1-4 安全探针 ✅（内部 smoke，非 benchmark）、P1-6 成本/OTel JSONL ✅；
-> P0-1（pass@k）部分（CI/McNemar 已有），P0-4 数据面受网络限制未完成；
+> P0-1（pass@k）部分（CI/McNemar 已有）；P0-4 数据面已完成 AIME 2026 / SimpleQA / LongBench-v2（16 文件 / 1,884 题），HLE 因 gated 未接入；
 > P1-1/2/3（SWE/终端、τ/MCP、外部 Agent bridge）依赖 Docker/K8s/镜像与外部进程协议，未开始。
 
 ### P0 — 直接影响“分数可不可信”
@@ -50,7 +50,7 @@
 | P0-1 | **pass@k / maj@k / 置信区间** | lm-eval、Inspect | 对 code/math 支持 `--k 1,4,8` 与多次采样；报告加 bootstrap 95% CI；跨模型差值做显著性检验 |
 | P0-2 | **回归门禁**：新旧 run 对比、显著退化报警 | promptfoo、Inspect | `compare --baseline run.json`：共同题集、逐题 diff、退化列表、退出码；CI 可直接卡 |
 | P0-3 | **judge 偏差控制** | Inspect/学术实践 | 交换 A/B 顺序、长度惩罚、同题重复一致性；报告标注 self-judge / position bias 检查 |
-| P0-4 | **数据面扩展（高价值优先）** | EvalScope/Inspect | 先补：HLE、SimpleQA、LongBench-v2、MMLU-Pro 全量、BFCL multi-turn、AIME 2025/2026；再考虑 VLM（MMMU/OCRBench） |
+| P0-4 | **数据面扩展（高价值优先）** | EvalScope/Inspect | ✅ AIME 2026 / SimpleQA / LongBench-v2 已接入（2026-12-07）；HLE 因 gated 未接入；待补：MMLU-Pro 全量、BFCL multi-turn；再考虑 VLM（MMMU/OCRBench） |
 | P0-5 | **污染/泄漏检测** | HELM 等 | n-gram 重叠、训练集污染提示；至少在上线 benchmark 时给数据来源与时间窗 |
 
 ### P1 — Agent / 安全 / 可观测

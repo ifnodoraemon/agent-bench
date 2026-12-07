@@ -565,6 +565,51 @@ pub fn resolve_canonical_and_channel(
     (canonical, channel)
 }
 
+/// 无偏 pass@k 估计：`1 - C(n-c, k) / C(n, k)`。
+///
+/// `n` 为该题的可用样本数（仅 `error.is_none()` 的样本），`c` 为其中通过的样本数。
+/// 实现上把组合数比值展开为连乘积 `prod_{i=0}^{k-1} (n-c-i) / (n-i)`，避免
+/// `C(n, k)` 在 n 较大时溢出，数值上也更稳定。
+///
+/// 当 `k == 0`、`n < k`（样本不足，调用方应跳过该题）或 `c > n` 时返回 `None`。
+pub fn pass_at_k(n: usize, c: usize, k: usize) -> Option<f64> {
+    if k == 0 || n < k || c > n {
+        return None;
+    }
+    if c == 0 {
+        return Some(0.0);
+    }
+    if c == n {
+        return Some(1.0);
+    }
+    let mut ratio = 1.0_f64;
+    for i in 0..k {
+        // C(n-c, k) / C(n, k) = Π (n-c-i) / (n-i)
+        let numerator = (n - c) as f64 - i as f64;
+        if numerator <= 0.0 {
+            // n - c < k：任何 k 样本子集里至少有一个 pass
+            ratio = 0.0;
+            break;
+        }
+        ratio *= numerator / (n as f64 - i as f64);
+    }
+    Some((1.0 - ratio).clamp(0.0, 1.0))
+}
+
+/// maj@k：取前 `k` 个样本做多数投票。
+///
+/// 通过票数需 `>= k / 2 + 1`：k 为奇数时即严格多数，k 为偶数时要求超过半数
+/// （例如 k=4 需要 3 票，避免 2:2 平票算通过）。
+/// 当 `k == 0` 或 `votes.len() < k` 时返回 `None`（样本不足，调用方应跳过该题）。
+pub fn maj_at_k(votes: &[bool], k: usize) -> Option<bool> {
+    if k == 0 || votes.len() < k {
+        return None;
+    }
+    let passed = votes[..k].iter().filter(|pass| **pass).count();
+    // 等价于 `passed >= k / 2 + 1`（clippy::int_plus_one）
+    Some(passed > k / 2)
+}
+
 impl ModelBenchmarkSummary {
     pub fn compute(model_id: String, model_name: String, case_results: Vec<CaseResult>) -> Self {
         let (canonical_name, channel) = resolve_canonical_and_channel(&model_id, &model_name, None);
@@ -1114,5 +1159,71 @@ mod tests {
         assert_eq!(summary.error_breakdown.get("auth"), Some(&1));
         assert_eq!(summary.error_breakdown.get("quota"), Some(&1));
         assert_eq!(summary.errored_cases, 6);
+    }
+
+    /// 精确组合数（u128 参考实现），用于验证连乘积估算与公式一致。
+    fn comb(n: usize, k: usize) -> u128 {
+        if k > n {
+            return 0;
+        }
+        let k = k.min(n - k);
+        let mut acc: u128 = 1;
+        for i in 0..k {
+            acc = acc * (n - i) as u128 / (i + 1) as u128;
+        }
+        acc
+    }
+
+    #[test]
+    fn pass_at_k_matches_combination_estimate() {
+        // 覆盖 c=0、c=n、k=1、k=n、n-c<k 等情形，与 1 - C(n-c,k)/C(n,k) 对照。
+        for &(n, c, k) in &[
+            (10usize, 3usize, 1usize),
+            (10, 3, 5),
+            (16, 8, 8),
+            (8, 2, 4),
+            (7, 7, 2),
+            (5, 0, 3),
+            (12, 5, 6),
+        ] {
+            let expected = 1.0 - comb(n - c, k) as f64 / comb(n, k) as f64;
+            let got = pass_at_k(n, c, k).expect("n >= k");
+            assert!(
+                (got - expected).abs() < 1e-12,
+                "pass_at_k(n={n}, c={c}, k={k}) = {got}, expected {expected}"
+            );
+        }
+    }
+
+    #[test]
+    fn pass_at_k_boundaries_and_skips() {
+        // 全失败 / 全通过边界
+        assert_eq!(pass_at_k(4, 0, 2), Some(0.0));
+        assert_eq!(pass_at_k(4, 4, 2), Some(1.0));
+        // k = 1 退化为单样本通过率 c / n
+        assert!((pass_at_k(3, 2, 1).unwrap() - 2.0 / 3.0).abs() < 1e-12);
+        // 样本不足 / 非法输入 → None（调用方跳过该题并计数）
+        assert_eq!(pass_at_k(2, 1, 3), None);
+        assert_eq!(pass_at_k(3, 1, 0), None);
+        assert_eq!(pass_at_k(2, 3, 1), None);
+        // n-c < k 时任意 k 子集必含通过样本
+        assert_eq!(pass_at_k(5, 4, 3), Some(1.0));
+    }
+
+    #[test]
+    fn maj_at_k_majority_logic() {
+        // 奇数 k：严格多数
+        assert_eq!(maj_at_k(&[true, true, false], 3), Some(true));
+        assert_eq!(maj_at_k(&[true, false, false], 3), Some(false));
+        assert_eq!(maj_at_k(&[true, true, true, false, false], 5), Some(true));
+        // 偶数 k：需要 >= k/2+1 票，2:2 平票不算通过
+        assert_eq!(maj_at_k(&[true, true, false, false], 4), Some(false));
+        assert_eq!(maj_at_k(&[true, true, true, false], 4), Some(true));
+        assert_eq!(maj_at_k(&[true, false], 2), Some(false));
+        // 只看前 k 个样本
+        assert_eq!(maj_at_k(&[true, true, true, false, false], 2), Some(true));
+        // 样本不足
+        assert_eq!(maj_at_k(&[true], 3), None);
+        assert_eq!(maj_at_k(&[true, false], 0), None);
     }
 }

@@ -86,6 +86,10 @@ enum Commands {
         /// Export one OTel-style JSONL span per case (cost/trace pipeline)
         #[arg(long)]
         trace_out: Option<String>,
+
+        /// Number of independent samples per test case (IDs become `<id>#s0` … `<id>#sN-1`)
+        #[arg(long = "samples", default_value_t = 1)]
+        samples: usize,
     },
 
     /// Re-score saved model outputs with current deterministic evaluators (no model calls)
@@ -178,6 +182,20 @@ enum Commands {
         /// Write JSON metrics to this path
         #[arg(long)]
         json_out: Option<String>,
+    },
+
+    /// Compute pass@k / maj@k from a results JSON containing repeated samples per test case
+    Passk {
+        /// Existing eval_results_*.json file
+        result_file: String,
+
+        /// Comma-separated k values, e.g. 1,2,4
+        #[arg(long = "k", default_value = "1,2,4")]
+        k: String,
+
+        /// Output structured JSON instead of Markdown
+        #[arg(long)]
+        json: bool,
     },
 
     /// Analyze saved results: valid-only accuracy, coverage, error taxonomy, per-dataset breakdown
@@ -310,6 +328,7 @@ async fn main() -> Result<()> {
             output_dir,
             mock,
             trace_out,
+            samples,
         } => {
             commands::run::execute_run(
                 config,
@@ -328,8 +347,16 @@ async fn main() -> Result<()> {
                 output_dir,
                 mock,
                 trace_out,
+                samples,
             )
             .await?;
+        }
+        Commands::Passk {
+            result_file,
+            k,
+            json,
+        } => {
+            commands::passk::execute_passk(result_file, k, json)?;
         }
         Commands::Rescore {
             result_file,

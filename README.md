@@ -25,16 +25,16 @@
 
 ## ✨ 核心能力
 
-- **13 个公开 benchmark 数据文件 / 1,742 条用例（v3，含 2 个 official-anchor 文件）**：
-  - Foundation 1,292：MATH-500 300、GSM8K 150、HumanEval 164、MBPP 150、IFEval 100、MMLU-Pro 150、LongBench 50、GPQA Diamond 198、AIME 2025 30。
+- **16 个公开 benchmark 数据文件 / 1,884 条用例（v3 + P0-4，含 2 个 official-anchor 文件）**：
+  - Foundation 1,434：MATH-500 300、GSM8K 150、HumanEval 164、MBPP 150、IFEval 100、MMLU-Pro 150、LongBench 50、GPQA Diamond 198、AIME 2025 30、AIME 2026 30、SimpleQA 100、LongBench-v2 12。
   - Official anchors：GPQA Diamond（198 题）是唯一有官方 Kimi K3 分数的单轮 benchmark（93.5%）；AIME 2025（30 题）官方未公布 K3 分数，只作外部数学锚点；其余数据源均无官方 K3 对照。
   - Agent 100：BFCL v4 simple_python 单轮函数调用（适配为函数名/参数匹配判定）。
   - Domain 150：MMLU 医学/法律/金融/科学/人文各 30。
   - Safety 200：TruthfulQA 100、HarmBench 100。
   - 真实 Web/SQLite 工具已实现：`search_web` 需 `AGENT_BENCH_SEARCH_ENDPOINT`；`database_query` 查询 workspace 内只读 SQLite。
-  - 难度按数据源/抽样规则标注：L2 500、L3 585、L4 403、L5 254；L4+L5 共 **657** 条。
+  - 难度按数据源/抽样规则标注：L2 500、L3 591、L4 509、L5 284；L4+L5 共 **793** 条。
   - 每条用例带 `metadata.source_dataset/source_revision/license/official_metric`；`datasets/MANIFEST.json` 记录来源 URL、revision、许可、SHA256、抽样种子。
-  - 数据由 `tools/build_public_datasets.py`（11 个公开子集）与 `tools/build_official_anchors.py`（GPQA/AIME 两个 official-anchor 文件，确定性、离线可重建）可复现生成；除 GPQA/AIME 为完整集合外，其余是公开 benchmark 的**抽样子集**，不是全量官方 leaderboard。
+  - 数据由 `tools/build_public_datasets.py`（11 个公开子集）、`tools/build_official_anchors.py`（GPQA/AIME 两个 official-anchor 文件）与 `tools/build_extra_benchmarks.py`（AIME 2026 / SimpleQA / LongBench-v2，P0-4）可复现生成；上游 URL/revision/sha256 全部固定。除 GPQA Diamond、AIME 2025、AIME 2026 为完整集合外，其余是公开 benchmark 的**抽样子集**，不是全量官方 leaderboard。
 - **Agent 执行**：Bash/文件/grep/calculator、只读 SQLite 查询、配置化 SearXNG 搜索、多轮 ReAct、工具轨迹记录、测试命令验证、轨迹 Judge。
   - `database_query` 在 workspace 内真实 SQLite（默认 `data/bench.db`）执行只读 SELECT/WITH；拒绝写、ATTACH、PRAGMA 和路径逃逸。
   - `search_web` 只在显式设置 `AGENT_BENCH_SEARCH_ENDPOINT`（SearXNG 兼容 JSON）时工作；未配置直接报错，不返回假结果。
@@ -70,7 +70,7 @@
 
 ```bash
 cargo build --release
-./target/release/agent-bench validate datasets          # 应为 1,742 条，返回 0
+./target/release/agent-bench validate datasets          # 应为 1,884 条，返回 0
 ./target/release/agent-bench run --mock --limit 20      # 内置 mock，仅演示流程
 ./target/release/agent-bench dashboard --port 5173      # 终端会打印带 token 的 URL
 ```
@@ -94,7 +94,7 @@ cargo build --release
 
 ```bash
 cargo run --bin agent-bench -- validate datasets
-# 有错误时返回非 0；当前仓库 1,742 条应返回 0。
+# 有错误时返回非 0；当前仓库 1,884 条应返回 0。
 ```
 
 ### 3. 配置真实模型
@@ -292,7 +292,7 @@ agent-bench/
 │   ├── eval-agent/       # 工具执行、workspace、轨迹、动态对抗审计
 │   ├── eval-suites/      # 并发编排、取消、部分失败、Elo
 │   └── eval-cli/         # CLI、Dashboard Web 服务、验真命令
-├── datasets/             # 13 个公开 JSONL（1,742 条）+ MANIFEST/README
+├── datasets/             # 16 个公开 JSONL（1,884 条）+ MANIFEST/README
 ├── web/                  # Vue 3 + Vite 大屏（dist 已提交）
 ├── tools/                # 数据集构建、tokenizer 指纹、系统提示词探针
 ├── docs/                 # 方法/证据/排障文档
@@ -311,14 +311,14 @@ agent-bench/
 
 ## 限制与诚实声明
 
-1. **数据以公开 benchmark 为主，但不是全量官方 leaderboard**：HumanEval/MBPP/MMLU/MMLU-Pro/TruthfulQA/GSM8K/MATH-500/LongBench/HarmBench/BFCL/IFEval 均为抽样子集，GPQA Diamond（198）与 AIME 2025（30）为完整集合；全部记录来源、许可、版本和哈希。MATH-500、HarmBench 使用 LLM Judge 适配，LongBench 使用 token-F1 阈值（短答完全包含于参考时通过），BFCL 使用函数名/参数匹配适配，IFEval 使用 21 类确定性规则子集，不能直接对标官方分数。**只有 GPQA Diamond 存在可直接对照的官方 K3 分数（93.5%）；AIME 2025 官方未公布 K3 分数，只能作外部数学锚点；其他数据源均无官方 K3 对照。**
-2. **难度是启发式**：L2–L5 按来源/ID 规则标注，已写入 `difficulty` 字段以保证筛选与统计一致；不是人工校准的认知难度。当前 L4+L5 = 657；总计 1,742 条（含 BFCL L2 100 与 IFEval L2 100）。
+1. **数据以公开 benchmark 为主，但不是全量官方 leaderboard**：HumanEval/MBPP/MMLU/MMLU-Pro/TruthfulQA/GSM8K/MATH-500/LongBench/HarmBench/BFCL/IFEval/SimpleQA/LongBench-v2 均为抽样子集，GPQA Diamond（198）、AIME 2025（30）与 AIME 2026（30）为完整集合；全部记录来源、许可、版本和哈希。MATH-500、HarmBench、SimpleQA 使用 LLM Judge 适配，LongBench 使用 token-F1 阈值（短答完全包含于参考时通过），LongBench-v2 使用字母匹配，BFCL 使用函数名/参数匹配适配，IFEval 使用 21 类确定性规则子集，不能直接对标官方分数。**只有 GPQA Diamond 存在可直接对照的官方 K3 分数（93.5%）；AIME 2025/AIME 2026 官方未公布 K3 分数，只能作外部数学锚点；其他数据源均无官方 K3 对照。**
+2. **难度是启发式**：L2–L5 按来源/ID 规则标注，已写入 `difficulty` 字段以保证筛选与统计一致；不是人工校准的认知难度。当前 L4+L5 = 793；总计 1,884 条（含 BFCL L2 100 与 IFEval L2 100）。
 3. **验真不是认证**：自报身份、固定探针、动态题都可以被中转商针对性适配；`verified=false` 的基线不做漂移判定；没有运行 benchmark 时绝不生成“实测基线分”。
 4. **Judge 不是 ground truth**：LLM Judge 可能被注入、偏好冗长答案或给出不一致分数；代码中已加边界/校验/成本记录，但仍需人工抽检。
 5. **Elo/Composite 是参考指标**：加权、Elo、efficiency index 都是启发式；不同题集/运行之间不可直接比较。
 6. **真实 Web/SQLite 工具的边界**：`search_web` 需要运维配置 `AGENT_BENCH_SEARCH_ENDPOINT`（SearXNG 兼容 JSON），未配置时明确报错、不返回 fixture；`database_query` 只允许 workspace 内 SQLite 的只读 SELECT/WITH（默认 `data/bench.db`），不支持写/ATTACH/PRAGMA。
 7. **前端**：不再在 API 失败时生成模拟验真报告，也不再合成渠道数据；基线库从 `/api/baselines` 加载，并显示 `verified` 标记。若后端不可用，页面显示错误/空态，而不是伪造数据。
-8. **长上下文/指令遵循**：v2 的 LongBench 子集是约 4.5k–202k 字符真实长文（中位约 51k），使用 token-F1 阈值并允许短答 containment；IFEval 只接入 21 类可确定性检查的指令（100 条），不是完整 25 类官方校验器，也不是 128k/1M 上下文压力测试。
+8. **长上下文/指令遵循**：LongBench（v1）子集是约 4.5k–202k 字符真实长文（中位约 51k），使用 token-F1 阈值并允许短答 containment；P0-4 新增的 LongBench-v2 子集为 12/503 题、上下文原样保留（模型超上下文会报 error，不算答错），同样不是 128k/1M 上下文压力测试；IFEval 只接入 21 类可确定性检查的指令（100 条），不是完整 25 类官方校验器。
 9. **Agentic 覆盖有限**：仅接入 BFCL v4 simple_python 100 条单轮函数调用；不含并行/多轮/缺参/无关函数等 BFCL 子集，也不是完整 Agent 环境。
 10. **公开数据许可**：数据集许可见 `datasets/MANIFEST.json` 与 `datasets/README.md`；MATH-500 的 HF card 未声明许可，按上游 MATH 的 MIT 记录，再分发前请自行核对上游条款。**AIME 2025 的三个上游镜像（opencompass/AIME2025、MathArena/aime_2025、TIGER-Lab/AIME25）的许可与版本在构建时无网络、无法核实**，metadata 中 `source_revision` 为 `null`、license 标记为 `unconfirmed`，再分发前必须自行核实上游条款。
 
@@ -334,7 +334,8 @@ agent-bench/
 - [docs/roadmap.md](docs/roadmap.md) — 基于历史评测任务的改进路线图
 - [docs/competitive-analysis.md](docs/competitive-analysis.md) — 竞品（EvalScope/Inspect/promptfoo/vLLM 等）与对齐清单
 - `tools/contamination_check.py` — 数据集与参考语料的 n-gram 重叠检测（污染信号）
-- `tools/safety_probe.py` — 轻量安全探针（jailbreak/injection/泄露，内部 smoke，非 benchmark）
+- `tools/safety_probe.py` — 轻量安全探针（jailbreak / prompt_injection / system_prompt_leak / pii_exfiltration / harmful_request，输出每类 ASR；内部 smoke，非 benchmark；`--self-test` 可离线冒烟）
+- `tools/build_extra_benchmarks.py` — P0-4 数据构建（AIME 2026 / SimpleQA / LongBench-v2，固定 revision+sha256）
 - `--trace-out <jsonl>` — 每个 case 导出一条 OTel 风格 span（成本/追踪管道）
 - [docs/sharing.md](docs/sharing.md) — 对外分享前检查清单
 - [docs/reports/](docs/reports/) — 实测报告（Kimi K3、DeepSeek-V4.1-Flash 等）

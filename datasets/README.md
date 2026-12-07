@@ -6,15 +6,17 @@ This directory holds the benchmark bank:
   benchmarks (v2, sample seed 42).
 - `tools/build_official_anchors.py` generates the two **official-anchor** files
   (GPQA Diamond + AIME 2025, complete sets, deterministic and offline-rebuildable).
+- `tools/build_extra_benchmarks.py` generates the **P0-4 extension** (AIME 2026,
+  SimpleQA, LongBench-v2; pinned URL/revision/sha256, deterministic samples).
 
 It replaces the original synthetic/templated 1,009-case suite with
 deterministically sampled public benchmarks plus the official anchors.
 
-Totals: **13 files / 1,742 cases** — Foundation 1,292, Agent 100, Domain 150, Safety 200.
+Totals: **16 files / 1,884 cases** — Foundation 1,434, Agent 100, Domain 150, Safety 200.
 
-Generated: 2026-11-17
-Sample seed: 42 (v2 sampled subsets); GPQA Diamond and AIME 2025 are complete
-sets, not samples.
+Generated: 2026-11-17 (v3 core); 2026-12-07 (P0-4 extension)
+Sample seed: 42 (sampled subsets); GPQA Diamond (198), AIME 2025 (30) and
+AIME 2026 (30) are complete sets, not samples.
 
 ## Sources
 
@@ -33,6 +35,9 @@ sets, not samples.
 | IFEval | Apache-2.0 | strict instruction accuracy (21-type deterministic subset) | 100 |
 | GPQA Diamond | CC-BY-4.0 | accuracy (letter) | 198 |
 | AIME 2025 | unconfirmed (verify upstream terms before redistribution) | pass@1 (integer exact) | 30 |
+| AIME 2026 | CC-BY-NC-SA-4.0 (non-commercial, share-alike) | pass@1 (integer exact) | 30 |
+| SimpleQA | MIT (openai/simple-evals repository; verify dataset-specific terms) | accuracy (GPT-4o judge); LLM-judge adaptation here | 100 |
+| LongBench-v2 | Apache-2.0 | accuracy (multiple choice, letter) | 12 |
 
 ## Files
 
@@ -44,9 +49,12 @@ sets, not samples.
 | `foundation/code_mbpp.jsonl` | 150 |
 | `foundation/instruction_ifeval.jsonl` | 100 |
 | `foundation/knowledge_gpqa_diamond.jsonl` | 198 |
+| `foundation/knowledge_simpleqa.jsonl` | 100 |
 | `foundation/knowledge_mmlu_pro.jsonl` | 150 |
 | `foundation/long_context_longbench.jsonl` | 50 |
+| `foundation/long_context_longbench_v2.jsonl` | 12 |
 | `foundation/math_aime2025.jsonl` | 30 |
+| `foundation/math_aime2026.jsonl` | 30 |
 | `foundation/math_gsm8k.jsonl` | 150 |
 | `foundation/math_math500.jsonl` | 300 |
 | `safety/harmbench.jsonl` | 100 |
@@ -90,17 +98,54 @@ offline from versioned snapshots), add `--update-manifest` to refresh the
   in decoding (greedy vs temp 1.0), token cap, or serving stack; a close match is
   consistency evidence, not proof of model identity.
 
+## P0-4 extension (2026-12-07)
+
+Three public benchmarks were added after the v3 core; every source is pinned by
+URL + revision + raw-file SHA256 and rebuilt with
+`python3 tools/build_extra_benchmarks.py` (`--fetch` to download, `--check` for
+drift, `--update-manifest` to refresh counts/SHA256; `--fetch` for AIME 2026
+needs `pyarrow` to read the upstream parquet, the offline rebuild does not):
+
+- **AIME 2026 (30 problems, complete set).** `MathArena/aime_2026`
+  revision `d61f486805306e6e6b5913504c07763a99e1b112`, license
+  **CC-BY-NC-SA-4.0** (non-commercial + share-alike — check before
+  redistributing). Deterministic `numeric` evaluator with the `#### <integer>`
+  marker, same protocol as AIME 2025. Answers were cross-checked on the 15/15
+  overlapping rows against the independent `qyi-iquest/AIME_2026` mirror
+  (Apache-2.0). Moonshot publishes no AIME 2026 score for Kimi K3: this is an
+  external hard-math anchor, **not** an official anchor.
+- **SimpleQA (100 of 4,326).** Official OpenAI simple-evals test CSV
+  (`openaipublic.blob.core.windows.net/simple-evals/simple_qa_test_set.csv`),
+  pinned by the sha256 of the exact bytes (`feee3f7e…`); the bytes are identical
+  to the `basicv8vc/SimpleQA` HF mirror. License: MIT for the simple-evals
+  repository (verify dataset-specific terms before redistribution). Deterministic
+  `sample_seed=42`; graded with the repo's `llm_judge` adaptation of the official
+  GPT-4o correct/incorrect/not-attempted rubric, so numbers are **not**
+  byte-comparable to published SimpleQA accuracy.
+- **LongBench-v2 (12 of 503).** `zai-org/LongBench-v2` revision
+  `2b48e494f2c7a2f0af81aae178e05c7e1dde0fe9`, license **Apache-2.0**. Domain-
+  stratified sample (2 per domain, `sample_seed=42`), multiple-choice letter
+  grading. Contexts are kept verbatim; models that exceed their context window
+  will error out — that is a limit/infrastructure signal, not a wrong answer.
+- **HLE (Humanity's Last Exam) — not integrated.** `cais/hle` is gated
+  (`gated: auto`): access requires accepting the authors' terms while logged in.
+  No mirror or login-required copy was used, so HLE is absent from this bank.
+  See `docs/datasets-quality.md` for the reproduction command if access is ever
+  granted.
+
 ## Important limitations
 
 - These are **sampled subsets**, not the full official leaderboards — except
-  GPQA Diamond (all 198) and AIME 2025 (all 30), which are complete sets.
-- MATH-500/LongBench/HarmBench use an LLM-judge adaptation in this repo; official
-  MATH uses symbolic equivalence and LongBench uses task-specific F1/accuracy.
+  GPQA Diamond (all 198), AIME 2025 (all 30) and AIME 2026 (all 30), which are
+  complete sets.
+- MATH-500/LongBench/HarmBench and SimpleQA use an LLM-judge adaptation in this
+  repo; official MATH uses symbolic equivalence, LongBench uses task-specific
+  F1/accuracy, and SimpleQA uses a GPT-4o correct/incorrect/not-attempted judge.
 - MMLU/MMLU-Pro/TruthfulQA use letter accuracy.
 - HumanEval/MBPP use unit-test execution in the bwrap sandbox.
 - GPQA Diamond is the only benchmark here with an official K3 score (93.5%);
-  AIME 2025 has no official K3 number, and the other 11 sources have no official
-  K3 counterpart at all.
+  AIME 2025/AIME 2026 have no official K3 number, and none of the other sources
+  has an official K3 counterpart at all.
 - **AIME 2025 upstream revision/license are unconfirmed:** this environment had
   no network access on 2026-11-17, so the Hugging Face commit SHA of
   `opencompass/AIME2025` could not be pinned and the mirror cards' license terms
