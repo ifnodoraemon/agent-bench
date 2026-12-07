@@ -41,7 +41,7 @@
 > 状态（2026-12-07）：P0-2 回归门禁 ✅、P0-3 judge 重复一致性 ✅、P0-5 污染检测 ✅；
 > P1-5 样本 trace 查看 ✅（CaseInspector）、P1-4 安全探针 ✅（内部 smoke，非 benchmark）、P1-6 成本/OTel JSONL ✅；
 > P0-1（pass@k）部分（CI/McNemar 已有）；P0-4 数据面已完成 AIME 2026 / SimpleQA / LongBench-v2（16 文件 / 1,884 题），HLE 因 gated 未接入；
-> P1-1/2/3（SWE/终端、τ/MCP、外部 Agent bridge）依赖 Docker/K8s/镜像与外部进程协议，未开始。
+> P1-1/2/3 原始数据已抓取（SWE-bench Lite 300、τ-bench、Terminal-Bench 仓库），但执行需官方 Docker 镜像 + 有效模型 key；见 [docs/external-benchmarks.md](external-benchmarks.md)。
 
 ### P0 — 直接影响“分数可不可信”
 
