@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html xmlns="http://www.w3.org/1999/xhtml" lang="zh-CN" xml:lang="zh-CN">
+<html xmlns="http://www.w3.org/1999/xhtml" lang xml:lang>
 <head>
   <meta charset="utf-8" />
   <meta name="generator" content="pandoc" />
@@ -578,7 +578,162 @@ benchmark 分数。</p>
 few-shot，不可直接比。</li>
 </ul>
 <hr />
-<h2 id="gpqa-diamond-全量对照198-题">4. GPQA Diamond 全量对照（198
+<h2 id="性能复用已完成的两次运行未额外压测">4.
+性能（复用已完成的两次运行，未额外压测）</h2>
+<p>性能数据直接取自 GPQA <strong>之前</strong>的 88 题抽测、以及 GPQA
+全量运行，不另跑合成压测；两次运行的并发与思考强度不同，需分开看。</p>
+<table>
+<colgroup>
+<col style="width: 27%" />
+<col style="width: 36%" />
+<col style="width: 36%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>指标</th>
+<th style="text-align: right;">88 题抽测</th>
+<th style="text-align: right;">GPQA 全量</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>并发</td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">24</td>
+</tr>
+<tr class="even">
+<td>采样</td>
+<td style="text-align: right;">temp
+0，<code>reasoning_effort=high</code></td>
+<td style="text-align: right;">temp 1.0，top-p
+0.95，<code>effort=max</code></td>
+</tr>
+<tr class="odd">
+<td>样本数</td>
+<td style="text-align: right;">88</td>
+<td style="text-align: right;">198</td>
+</tr>
+<tr class="even">
+<td>平均延迟</td>
+<td style="text-align: right;"><strong>12.3s</strong></td>
+<td style="text-align: right;"><strong>60.0s</strong></td>
+</tr>
+<tr class="odd">
+<td>P50 延迟</td>
+<td style="text-align: right;"><strong>5.2s</strong></td>
+<td style="text-align: right;"><strong>45.5s</strong></td>
+</tr>
+<tr class="even">
+<td>P95 延迟</td>
+<td style="text-align: right;"><strong>38.3s</strong></td>
+<td style="text-align: right;"><strong>188.1s</strong></td>
+</tr>
+<tr class="odd">
+<td>P99 延迟</td>
+<td style="text-align: right;"><strong>120.0s</strong></td>
+<td style="text-align: right;"><strong>324.7s</strong></td>
+</tr>
+<tr class="even">
+<td>平均 TTFT</td>
+<td style="text-align: right;"><strong>4.03s</strong></td>
+<td style="text-align: right;"><strong>12.77s</strong></td>
+</tr>
+<tr class="odd">
+<td>输出 TPS（每请求）</td>
+<td style="text-align: right;"><strong>78.7</strong></td>
+<td style="text-align: right;"><strong>125.6</strong></td>
+</tr>
+<tr class="even">
+<td>错误率（基础设施）</td>
+<td style="text-align: right;"><strong>1.1%</strong>（1/88 超时）</td>
+<td style="text-align: right;"><strong>28.8%</strong>（57/198
+网络/SSE）</td>
+</tr>
+<tr class="odd">
+<td>输入 / 输出 tokens</td>
+<td style="text-align: right;">43,978 / 82,161</td>
+<td style="text-align: right;">46,429 / 1,365,109</td>
+</tr>
+</tbody>
+</table>
+<p>补充观察：</p>
+<ul>
+<li><strong>简单短请求</strong>：1 次 “数到 5” 请求约 6.1s / 133
+completion tokens（含思考链），端到端约 22 tok/s。</li>
+<li><strong>聚合吞吐（估算）</strong>：GPQA 全量约 13–14 分钟输出 136.5
+万 tokens，聚合约 <strong>1,600–1,700 tok/s</strong>（并发 24）；88
+题抽测约 5 分钟输出 8.2 万 tokens，聚合约 <strong>270
+tok/s</strong>（并发 8）。</li>
+<li><strong>稳定性</strong>：低/中并发（8）下错误率约
+1%；<code>effort=max</code> + 并发 24 时错误率升到
+<strong>28.8%</strong>，且延迟尾部很长（P99
+325s）——说明该中转在长思考、高并发下吞吐不足，建议压测/正式评测把并发降到
+6–8。</li>
+<li><strong>成本结构</strong>：GPQA 每题平均输出约 6,900
+tokens（思考占绝大多数），是典型的“思考税”；按输出计费的渠道，max effort
+的成本远高于 high。</li>
+</ul>
+<h3 id="gpqa-之前已有的性能基线历史对照">4.1 GPQA
+之前已有的性能基线（历史对照）</h3>
+<table>
+<colgroup>
+<col style="width: 11%" />
+<col style="width: 11%" />
+<col style="width: 15%" />
+<col style="width: 15%" />
+<col style="width: 15%" />
+<col style="width: 15%" />
+<col style="width: 15%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>运行</th>
+<th>渠道</th>
+<th style="text-align: right;">题数</th>
+<th style="text-align: right;">Avg</th>
+<th style="text-align: right;">P95</th>
+<th style="text-align: right;">TTFT</th>
+<th style="text-align: right;">TPS</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>本次 88 题抽测</strong>（GPQA 前）</td>
+<td>wjapi.vip</td>
+<td style="text-align: right;">88</td>
+<td style="text-align: right;"><strong>12.3s</strong></td>
+<td style="text-align: right;"><strong>38.3s</strong></td>
+<td style="text-align: right;"><strong>4.03s</strong></td>
+<td style="text-align: right;"><strong>78.7</strong></td>
+</tr>
+<tr class="even">
+<td><code>dsv4.1-full</code>（2026-10-21）</td>
+<td>localhost 中转</td>
+<td style="text-align: right;">1,514</td>
+<td style="text-align: right;">5.1s</td>
+<td style="text-align: right;">18.5s</td>
+<td style="text-align: right;">1.01s</td>
+<td style="text-align: right;">110.8</td>
+</tr>
+<tr class="odd">
+<td><code>xrtoken</code>（2026-11-27）</td>
+<td>xrtoken</td>
+<td style="text-align: right;">1,342</td>
+<td style="text-align: right;">21.5s</td>
+<td style="text-align: right;">89.5s</td>
+<td style="text-align: right;">0.99s</td>
+<td style="text-align: right;">65.0</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>后两行是<strong>不同渠道、不同时间</strong>的历史运行，仅说明“同一模型族在不同中转上的性能差异可以很大”，不能当作
+wjapi 的成绩。本次 wjapi 在 GPQA 之前的性能基线就是 88 题这一行。</p>
+</blockquote>
+<blockquote>
+<p>性能结论只针对本次时段与并发设置，中转侧限流/路由变化会导致明显漂移。</p>
+</blockquote>
+<h2 id="gpqa-diamond-全量对照198-题">5. GPQA Diamond 全量对照（198
 题）</h2>
 <p><strong>设置</strong>：<code>temperature=1.0</code>、<code>top_p=0.95</code>、<code>reasoning_effort=max</code>、并发
 24、单题预算约 450s、确定性字母匹配。</p>
@@ -660,7 +815,7 @@ few-shot，不可直接比。</li>
 或换官方 API 同 harness 对照。</li>
 </ol>
 <hr />
-<h2 id="行为验真agent-bench-verify">5. 行为验真（agent-bench
+<h2 id="行为验真agent-bench-verify">6. 行为验真（agent-bench
 verify）</h2>
 <table>
 <colgroup>
@@ -718,7 +873,7 @@ tokenizer 计数显示没有额外 system token 开销 →
 100/<code>Consistent</code>，说明这类自述探针<strong>不稳定</strong>。</p>
 <p><strong>结论</strong>：自述类探针不能证明身份；“Suspicious”也不等于假模型。</p>
 <hr />
-<h2 id="tokenizer-chat-template-指纹">6. Tokenizer / chat-template
+<h2 id="tokenizer-chat-template-指纹">7. Tokenizer / chat-template
 指纹</h2>
 <p>方法：8 条内容迥异的固定 prompt，比较端点上报的
 <code>usage.prompt_tokens</code> 与官方 tokenizer+template 复算值。</p>
@@ -800,7 +955,7 @@ template 与官方 <code>deepseek-ai/DeepSeek-V4.1-Flash</code> @
 的蒸馏/量化/替换权重；也不是密码学证明。</p>
 </blockquote>
 <hr />
-<h2 id="与官方公布分数对照">7. 与官方公布分数对照</h2>
+<h2 id="与官方公布分数对照">8. 与官方公布分数对照</h2>
 <p>官方来源：<a href="https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash">HF
 模型卡</a>（2026-09）。</p>
 <h3 id="base-模型few-shot官方内部-harness">Base 模型（few-shot，官方内部
@@ -896,7 +1051,7 @@ effort，temp 1.0 / top-p 0.95）</h3>
 deprecated，Intelligence Index 显示 N/A；LMArena
 本次未取到可引用数据。因此没有稳定的第三方单项分数可对比。</p>
 <hr />
-<h2 id="结论与建议">8. 结论与建议</h2>
+<h2 id="结论与建议">9. 结论与建议</h2>
 <h3 id="可以说的">可以说的</h3>
 <ol type="1">
 <li>该端点 <strong>API
@@ -919,7 +1074,7 @@ deprecated，Intelligence Index 显示 N/A；LMArena
 <div class="sourceCode" id="cb1"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="co"># 建议：低并发、给足单题 900s、coverage ≥95%</span></span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="co"># 或将同一 harness 指向官方 api.deepseek.com 做对照</span></span></code></pre></div>
 <hr />
-<h2 id="复现">9. 复现</h2>
+<h2 id="复现">10. 复现</h2>
 <div class="sourceCode" id="cb2"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="bu">export</span> <span class="va">WJ_KEY</span><span class="op">=</span>...</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="co"># 1) 88 题抽测</span></span>
@@ -939,7 +1094,7 @@ deprecated，Intelligence Index 显示 N/A；LMArena
 <span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb2-18"><a href="#cb2-18" aria-hidden="true" tabindex="-1"></a><span class="co"># 5) 结果分析（valid-only / 错误分类）</span></span>
 <span id="cb2-19"><a href="#cb2-19" aria-hidden="true" tabindex="-1"></a><span class="ex">cargo</span> run <span class="at">--bin</span> agent-bench <span class="at">--</span> analyze <span class="op">&lt;</span>results.json<span class="op">&gt;</span> --dataset datasets</span></code></pre></div>
-<h2 id="相关文件">10. 相关文件</h2>
+<h2 id="相关文件">11. 相关文件</h2>
 <ul>
 <li>详细抽测报告：<a href="wjapi-dsv41-flash-2026-12-07.md">wjapi-dsv41-flash-2026-12-07.md</a></li>
 <li>GPQA 对照报告：<a href="gpqa-dsv41-2026-12-07.md">gpqa-dsv41-2026-12-07.md</a></li>
