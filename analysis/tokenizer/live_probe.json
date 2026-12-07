@@ -1,0 +1,77 @@
+{
+  "endpoint": "https://api-token.linkhyperion.cn/v1/chat/completions",
+  "model": "kimi-k3",
+  "max_tokens": 8,
+  "timestamp": "2026-11-17T18:06:12+0800",
+  "tests": [
+    {
+      "name": "hello_bare",
+      "has_system_message": false,
+      "reasoning_effort": null,
+      "expected_official_tokens": 89,
+      "ok": false,
+      "err": "The read operation timed out",
+      "latency_s": 187.0
+    },
+    {
+      "name": "ascii_mixed_bare",
+      "has_system_message": false,
+      "reasoning_effort": null,
+      "expected_official_tokens": 111,
+      "ok": true,
+      "prompt_tokens": 108,
+      "completion_tokens": 11,
+      "latency_s": 2.1,
+      "attempt": 1,
+      "delta": -3
+    },
+    {
+      "name": "chinese_bare",
+      "has_system_message": false,
+      "reasoning_effort": null,
+      "expected_official_tokens": 95,
+      "ok": true,
+      "prompt_tokens": 92,
+      "completion_tokens": 11,
+      "latency_s": 2.3,
+      "attempt": 1,
+      "delta": -3
+    },
+    {
+      "name": "code_bare",
+      "has_system_message": false,
+      "reasoning_effort": null,
+      "expected_official_tokens": 120,
+      "ok": true,
+      "prompt_tokens": 117,
+      "completion_tokens": 11,
+      "latency_s": 2.8,
+      "attempt": 1,
+      "delta": -3
+    },
+    {
+      "name": "hello_with_system",
+      "has_system_message": true,
+      "reasoning_effort": null,
+      "expected_official_tokens": 109,
+      "ok": true,
+      "prompt_tokens": 106,
+      "completion_tokens": 11,
+      "latency_s": 2.0,
+      "attempt": 1,
+      "delta": -3
+    },
+    {
+      "name": "ascii_low_effort",
+      "has_system_message": false,
+      "reasoning_effort": "low",
+      "expected_official_tokens": 112,
+      "ok": true,
+      "prompt_tokens": 109,
+      "completion_tokens": 11,
+      "latency_s": 3.5,
+      "attempt": 1,
+      "delta": -3
+    }
+  ]
+}

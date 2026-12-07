@@ -17,11 +17,25 @@ use std::time::{Duration, Instant};
 use tokio::sync::Semaphore;
 use tokio::task::JoinHandle;
 
+/// Callback invoked periodically with completed case results.
+pub type CaseProgressSink = Arc<dyn Fn(&str, &str, &[CaseResult]) + Send + Sync>;
+
 #[derive(Clone)]
 pub struct BenchmarkOrchestrator {
     concurrency: usize,
     judge_client: Option<Arc<dyn ModelClient>>,
     control: Arc<RunControl>,
+    /// Multiplier applied to every per-case timeout (default 1.0). Useful for
+    /// long-thinking reasoning models that legitimately need > timeout_seconds().
+    case_timeout_scale: f64,
+    /// Hard ceiling for the exponentially backed-off per-case timeout.
+    case_timeout_max_secs: u64,
+    /// Number of extra attempts after a timeout. Each retry doubles the budget.
+    case_timeout_retries: u32,
+    /// Optional checkpoint sink, invoked every 50 completed cases with
+    /// `(model_id, model_name, results_so_far)` so long runs can be resumed
+    /// after a crash or hard kill.
+    case_progress: Option<CaseProgressSink>,
 }
 
 #[derive(Clone)]
@@ -49,7 +63,32 @@ impl BenchmarkOrchestrator {
             concurrency: concurrency.max(1),
             judge_client: None,
             control: Arc::new(RunControl::new()),
+            case_timeout_scale: 1.0,
+            case_timeout_max_secs: 900,
+            case_timeout_retries: 2,
+            case_progress: None,
         }
+    }
+
+    /// Register a checkpoint sink (called every 50 completed cases).
+    pub fn with_case_progress(mut self, sink: CaseProgressSink) -> Self {
+        self.case_progress = Some(sink);
+        self
+    }
+
+    /// Configure timeout backoff: each retry doubles the budget, capped at
+    /// `max_secs` (900s by default). `retries = 0` disables retries.
+    pub fn with_case_timeout_limits(mut self, max_secs: u64, retries: u32) -> Self {
+        self.case_timeout_max_secs = max_secs.clamp(1, 3600);
+        self.case_timeout_retries = retries.min(5);
+        self
+    }
+
+    pub fn with_case_timeout_scale(mut self, scale: f64) -> Self {
+        if scale.is_finite() && scale > 0.0 {
+            self.case_timeout_scale = scale;
+        }
+        self
     }
 
     pub fn with_judge(mut self, judge: Arc<dyn ModelClient>) -> Self {
@@ -173,7 +212,11 @@ impl BenchmarkOrchestrator {
             let sem_clone = Arc::clone(&semaphore);
             let pb_clone = pb.clone();
             let control = Arc::clone(&self.control);
-            let timeout_secs = test_case.timeout_seconds();
+            let base_timeout_secs = (test_case.timeout_seconds() as f64 * self.case_timeout_scale)
+                .round()
+                .max(1.0) as u64;
+            let timeout_cap = self.case_timeout_max_secs.clamp(1, 900);
+            let max_retries = self.case_timeout_retries;
 
             let task = tokio::spawn(async move {
                 if control.is_cancelled() {
@@ -195,24 +238,86 @@ impl BenchmarkOrchestrator {
                     }
                 };
 
-                let res = tokio::select! {
-                    _ = control.cancelled() => cancelled_result(&task_meta),
-                    outcome = tokio::time::timeout(
-                        Duration::from_secs(timeout_secs),
-                        Self::execute_single_case(client_clone, judge_clone, test_case),
-                    ) => match outcome {
-                        Ok(Ok(case_res)) => case_res,
-                        Ok(Err(err)) => error_result(&task_meta, format!("Evaluation error: {err}"), 0),
-                        Err(_) => timeout_result(&task_meta, timeout_secs),
+                // Timeout backoff: retry with a doubled budget up to the cap.
+                // Transient gateway stalls are common; a retry is far cheaper
+                // than losing the case (and its already-billed tokens).
+                let mut budget = base_timeout_secs;
+                let mut result = None;
+                for attempt in 0..=max_retries {
+                    if control.is_cancelled() {
+                        result = Some(cancelled_result(&task_meta));
+                        break;
                     }
-                };
+                    let case_for_attempt = test_case.clone();
+                    let outcome = tokio::select! {
+                        _ = control.cancelled() => {
+                            result = Some(cancelled_result(&task_meta));
+                            break;
+                        }
+                        outcome = tokio::time::timeout(
+                            Duration::from_secs(budget),
+                            eval_core::model::CASE_DEADLINE.scope(
+                                Instant::now()
+                                    + Duration::from_secs(budget.saturating_sub(1).max(1)),
+                                Self::execute_single_case(
+                                    Arc::clone(&client_clone),
+                                    judge_clone.clone(),
+                                    case_for_attempt,
+                                ),
+                            ),
+                        ) => outcome,
+                    };
+                    match outcome {
+                        Ok(Ok(case_res)) => {
+                            result = Some(case_res);
+                            break;
+                        }
+                        Ok(Err(err)) => {
+                            result = Some(error_result(
+                                &task_meta,
+                                format!("Evaluation error: {err}"),
+                                0,
+                            ));
+                            break;
+                        }
+                        Err(_) => {
+                            let next = (budget * 2).min(timeout_cap);
+                            if attempt < max_retries && next > budget {
+                                let delay = Duration::from_secs(2u64.pow(attempt.min(4)));
+                                tracing::warn!(
+                                    "case '{}' timed out at {}s; retry {}/{} with {}s",
+                                    task_meta.id,
+                                    budget,
+                                    attempt + 1,
+                                    max_retries,
+                                    next
+                                );
+                                tokio::select! {
+                                    _ = control.cancelled() => {
+                                        result = Some(cancelled_result(&task_meta));
+                                    }
+                                    _ = tokio::time::sleep(delay) => {}
+                                }
+                                if control.is_cancelled() {
+                                    break;
+                                }
+                                budget = next;
+                            } else {
+                                result = Some(timeout_result(&task_meta, budget, attempt + 1));
+                                break;
+                            }
+                        }
+                    }
+                }
                 pb_clone.inc(1);
-                res
+                result.unwrap_or_else(|| cancelled_result(&task_meta))
             });
 
             tasks.push((meta, task));
         }
 
+        let model_id = client.config().id.clone();
+        let model_name = client.config().model_name.clone();
         let mut case_results = Vec::new();
         for (meta, task) in tasks {
             match task.await {
@@ -220,6 +325,11 @@ impl BenchmarkOrchestrator {
                 Err(join_err) => {
                     tracing::error!("Worker task panicked or aborted: {join_err}");
                     case_results.push(panic_result(&meta, join_err));
+                }
+            }
+            if let Some(sink) = &self.case_progress {
+                if case_results.len() % 50 == 0 {
+                    sink(&model_id, &model_name, &case_results);
                 }
             }
         }
@@ -497,15 +607,26 @@ impl BenchmarkOrchestrator {
             EvaluationType::AgentTrajectory => unreachable!(),
         };
 
+        let partial = model_resp.finish_reason.as_deref() == Some("timeout_partial");
         Ok(CaseResult {
             test_case_id: test_case.id,
             test_case_name: test_case.name,
             category: test_case.category,
             difficulty: test_case.difficulty,
-            passed: eval_res.passed,
-            score: eval_res.score,
+            // A partial answer is not a reliable answer: keep the text/tokens
+            // for evidence and cost accounting, but exclude it from scoring.
+            passed: if partial { false } else { eval_res.passed },
+            score: if partial { 0.0 } else { eval_res.score },
             dimensions: eval_res.dimensions,
-            reason: eval_res.reason,
+            reason: if partial {
+                format!(
+                    "Evaluation timed out; partial output recovered ({} chars): {}",
+                    model_resp.text.chars().count(),
+                    eval_res.reason
+                )
+            } else {
+                eval_res.reason
+            },
             latency_ms,
             ttft_ms,
             tps: model_resp.tokens_per_second,
@@ -517,7 +638,11 @@ impl BenchmarkOrchestrator {
             tool_calls: model_resp.tool_calls,
             finish_reason: model_resp.finish_reason,
             trajectory_steps: None,
-            error: None,
+            error: if partial {
+                Some("Evaluation timed out; partial output recovered".to_string())
+            } else {
+                None
+            },
         })
     }
 }
@@ -572,8 +697,12 @@ fn error_result(meta: &CaseMeta, reason: String, latency_ms: u64) -> CaseResult 
     }
 }
 
-fn timeout_result(meta: &CaseMeta, timeout_secs: u64) -> CaseResult {
-    let reason = format!("Evaluation timed out after {timeout_secs}s");
+fn timeout_result(meta: &CaseMeta, timeout_secs: u64, attempts: u32) -> CaseResult {
+    let reason = if attempts > 1 {
+        format!("Evaluation timed out after {timeout_secs}s (after {attempts} attempts)")
+    } else {
+        format!("Evaluation timed out after {timeout_secs}s")
+    };
     CaseResult {
         test_case_id: meta.id.clone(),
         test_case_name: meta.name.clone(),

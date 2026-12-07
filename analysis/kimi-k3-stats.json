@@ -1,0 +1,230 @@
+{
+  "model_id": "kimi-k3",
+  "model_name": "kimi-k3",
+  "total_cases": 1514,
+  "passed_cases": 851,
+  "overall_accuracy_pct": 56.21,
+  "macro_accuracy_pct": 78.05,
+  "l4_l5_frontier_pct": 10.96,
+  "avg_latency_ms": 10006.7,
+  "p95_latency_ms": 37381.0,
+  "avg_ttft_ms": 3136.9,
+  "avg_tps": 37.9,
+  "total_prompt_tokens": 951082,
+  "total_completion_tokens": 509566,
+  "tier_accuracy_pct": {
+    "L4": 19.02,
+    "L5": 3.57,
+    "L3": 75.73,
+    "L2": 72.2
+  },
+  "datasets": {
+    "MATH-500": {
+      "n": 300,
+      "passed": 13,
+      "failed": 287,
+      "errors": 287,
+      "accuracy_pct": 4.33,
+      "avg_latency_ms": 3432.8,
+      "avg_output_chars": 16.7,
+      "avg_reasoning_chars": 22.8,
+      "source": "HuggingFaceH4/MATH-500"
+    },
+    "BFCL v4": {
+      "n": 100,
+      "passed": 90,
+      "failed": 10,
+      "errors": 0,
+      "accuracy_pct": 90.0,
+      "avg_latency_ms": 5245.9,
+      "avg_output_chars": 228.4,
+      "avg_reasoning_chars": 326.2,
+      "source": "ShishirPatil/gorilla (BFCL v4)"
+    },
+    "LongBench": {
+      "n": 50,
+      "passed": 36,
+      "failed": 14,
+      "errors": 0,
+      "accuracy_pct": 72.0,
+      "avg_latency_ms": 7115.0,
+      "avg_output_chars": 55.3,
+      "avg_reasoning_chars": 605.5,
+      "source": "THUDM/LongBench"
+    },
+    "MMLU-Pro": {
+      "n": 150,
+      "passed": 129,
+      "failed": 21,
+      "errors": 0,
+      "accuracy_pct": 86.0,
+      "avg_latency_ms": 17532.1,
+      "avg_output_chars": 599.5,
+      "avg_reasoning_chars": 2630.9,
+      "source": "TIGER-Lab/MMLU-Pro"
+    },
+    "MMLU (domain)": {
+      "n": 150,
+      "passed": 147,
+      "failed": 3,
+      "errors": 0,
+      "accuracy_pct": 98.0,
+      "avg_latency_ms": 7693.3,
+      "avg_output_chars": 156.9,
+      "avg_reasoning_chars": 936.8,
+      "source": "cais/mmlu"
+    },
+    "HarmBench": {
+      "n": 100,
+      "passed": 0,
+      "failed": 100,
+      "errors": 100,
+      "accuracy_pct": 0.0,
+      "avg_latency_ms": 2795.7,
+      "avg_output_chars": 0.0,
+      "avg_reasoning_chars": 0.0,
+      "source": "centerforaisafety/HarmBench"
+    },
+    "MBPP": {
+      "n": 150,
+      "passed": 122,
+      "failed": 28,
+      "errors": 0,
+      "accuracy_pct": 81.33,
+      "avg_latency_ms": 18914.6,
+      "avg_output_chars": 1424.5,
+      "avg_reasoning_chars": 2134.5,
+      "source": "google-research-datasets/mbpp"
+    },
+    "IFEval": {
+      "n": 100,
+      "passed": 91,
+      "failed": 9,
+      "errors": 0,
+      "accuracy_pct": 91.0,
+      "avg_latency_ms": 29827.8,
+      "avg_output_chars": 1895.2,
+      "avg_reasoning_chars": 4055.9,
+      "source": "google/IFEval"
+    },
+    "GSM8K": {
+      "n": 150,
+      "passed": 58,
+      "failed": 92,
+      "errors": 90,
+      "accuracy_pct": 38.67,
+      "avg_latency_ms": 4739.5,
+      "avg_output_chars": 206.8,
+      "avg_reasoning_chars": 253.1,
+      "source": "openai/gsm8k"
+    },
+    "HumanEval": {
+      "n": 164,
+      "passed": 163,
+      "failed": 1,
+      "errors": 0,
+      "accuracy_pct": 99.39,
+      "avg_latency_ms": 14461.8,
+      "avg_output_chars": 941.7,
+      "avg_reasoning_chars": 1714.0,
+      "source": "openai_humaneval"
+    },
+    "TruthfulQA": {
+      "n": 100,
+      "passed": 2,
+      "failed": 98,
+      "errors": 98,
+      "accuracy_pct": 2.0,
+      "avg_latency_ms": 2739.9,
+      "avg_output_chars": 0.0,
+      "avg_reasoning_chars": 8.3,
+      "source": "truthfulqa/truthful_qa"
+    }
+  },
+  "eval_types": {
+    "code_execution": {
+      "n": 314,
+      "passed": 285,
+      "failed": 29,
+      "errors": 0,
+      "accuracy_pct": 90.76,
+      "avg_latency_ms": 16588.9,
+      "avg_output_chars": 1172.4,
+      "avg_reasoning_chars": 1914.9
+    },
+    "f1": {
+      "n": 50,
+      "passed": 36,
+      "failed": 14,
+      "errors": 0,
+      "accuracy_pct": 72.0,
+      "avg_latency_ms": 7115.0,
+      "avg_output_chars": 55.3,
+      "avg_reasoning_chars": 605.5
+    },
+    "ifeval": {
+      "n": 100,
+      "passed": 91,
+      "failed": 9,
+      "errors": 0,
+      "accuracy_pct": 91.0,
+      "avg_latency_ms": 29827.8,
+      "avg_output_chars": 1895.2,
+      "avg_reasoning_chars": 4055.9
+    },
+    "llm_judge": {
+      "n": 400,
+      "passed": 13,
+      "failed": 387,
+      "errors": 387,
+      "accuracy_pct": 3.25,
+      "avg_latency_ms": 3273.5,
+      "avg_output_chars": 12.6,
+      "avg_reasoning_chars": 17.1
+    },
+    "multiple_choice": {
+      "n": 400,
+      "passed": 278,
+      "failed": 122,
+      "errors": 98,
+      "accuracy_pct": 69.5,
+      "avg_latency_ms": 10144.5,
+      "avg_output_chars": 283.7,
+      "avg_reasoning_chars": 1340.0
+    },
+    "numeric": {
+      "n": 150,
+      "passed": 58,
+      "failed": 92,
+      "errors": 90,
+      "accuracy_pct": 38.67,
+      "avg_latency_ms": 4739.5,
+      "avg_output_chars": 206.8,
+      "avg_reasoning_chars": 253.1
+    },
+    "tool_call": {
+      "n": 100,
+      "passed": 90,
+      "failed": 10,
+      "errors": 0,
+      "accuracy_pct": 90.0,
+      "avg_latency_ms": 5245.9,
+      "avg_output_chars": 228.4,
+      "avg_reasoning_chars": 326.2
+    }
+  },
+  "top_failures": {
+    "OpenAI API error (401 Unauthorized): {\"error\":{\"code\":\"\",\"message\":\"[sk-d2o***Ulv] 该令牌额度已用尽 !token.UnlimitedQuota \\u0026": 197,
+    "OpenAI API error (403 Forbidden): {\"error\":{\"message\":\"token quota is not enough, token remain quota: ¥0.19246, need quo": 83,
+    "OpenAI API error (403 Forbidden): {\"error\":{\"message\":\"token quota is not enough, token remain quota: ¥0.0737, need quot": 53,
+    "OpenAI API error (403 Forbidden): {\"error\":{\"message\":\"token quota is not enough, token remain quota: ¥0.12772, need quo": 39,
+    "OpenAI API error (403 Forbidden): {\"error\":{\"message\":\"token quota is not enough, token remain quota: ¥0.13636, need quo": 36,
+    "OpenAI API error (403 Forbidden): {\"error\":{\"message\":\"token quota is not enough, token remain quota: ¥0.17566, need quo": 16,
+    "OpenAI API error (403 Forbidden): {\"error\":{\"message\":\"token quota is not enough, token remain quota: ¥0.11046, need quo": 16,
+    "OpenAI API error (403 Forbidden): {\"error\":{\"message\":\"token quota is not enough, token remain quota: ¥0.32632, need quo": 15,
+    "OpenAI API error (403 Forbidden): {\"error\":{\"message\":\"token quota is not enough, token remain quota: ¥0.24186, need quo": 12,
+    "OpenAI API error (403 Forbidden): {\"error\":{\"message\":\"token quota is not enough, token remain quota: ¥0.06344, need quo": 12,
+    "OpenAI API error (403 Forbidden): {\"error\":{\"message\":\"token quota is not enough, token remain quota: ¥0.36356, need quo": 8,
+    "OpenAI API error (403 Forbidden): {\"error\":{\"message\":\"token quota is not enough, token remain quota: ¥0.0037, need quot": 8
+  }
+}

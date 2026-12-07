@@ -96,6 +96,10 @@ enum Commands {
         /// Output directory for rescored JSON/Markdown/HTML
         #[arg(short, long)]
         output_dir: Option<String>,
+
+        /// Rescore even if the dataset size does not match the run manifest
+        #[arg(long)]
+        force: bool,
     },
 
     /// Validate dataset JSON/JSONL format and schema integrity
@@ -103,6 +107,24 @@ enum Commands {
         /// Paths to dataset files to validate
         #[arg(required = true, num_args = 1..)]
         files: Vec<String>,
+    },
+
+    /// Analyze saved results: valid-only accuracy, coverage, error taxonomy, per-dataset breakdown
+    Analyze {
+        /// Existing eval_results_*.json file
+        result_file: String,
+
+        /// Dataset path(s) used to resolve source_dataset/eval_type (default: datasets)
+        #[arg(short, long, num_args = 1..)]
+        dataset: Option<Vec<String>>,
+
+        /// Output JSON instead of Markdown
+        #[arg(long)]
+        json: bool,
+
+        /// Write analysis.md / analysis.json into this directory
+        #[arg(short, long)]
+        output_dir: Option<String>,
     },
 
     /// Compare multiple benchmark run result JSONs and compute Elo ratings
@@ -172,6 +194,11 @@ enum Commands {
         /// Run autonomous LLM-driven adversarial audit with dynamic probes and cross-examination
         #[arg(long = "agentic", default_value_t = false)]
         agentic: bool,
+
+        /// Skip the staged system-prompt (wrapper) extraction follow-up probe
+        /// (the single-shot sentinel probe still runs; only the 5 extra probes are skipped)
+        #[arg(long = "no-deep-wrapper-probe", default_value_t = false)]
+        no_deep_wrapper_probe: bool,
     },
 }
 
@@ -223,16 +250,33 @@ async fn main() -> Result<()> {
             result_file,
             dataset,
             output_dir,
+            force,
         } => {
             commands::rescore::execute_rescore(
                 result_file,
                 dataset.unwrap_or_default(),
                 output_dir,
+                force,
             )
             .await?;
         }
         Commands::Validate { files } => {
             commands::validate::execute_validate(files)?;
+        }
+        Commands::Analyze {
+            result_file,
+            dataset,
+            json,
+            output_dir,
+        } => {
+            let paths = dataset.unwrap_or_else(|| {
+                if std::path::Path::new("datasets").is_dir() {
+                    vec!["datasets".to_string()]
+                } else {
+                    Vec::new()
+                }
+            });
+            commands::analyze::execute_analyze(result_file, paths, json, output_dir).await?;
         }
         Commands::Compare { result_files } => {
             commands::compare::execute_compare(result_files)?;
@@ -264,9 +308,18 @@ async fn main() -> Result<()> {
             protocol,
             json,
             agentic,
+            no_deep_wrapper_probe,
         } => {
             commands::verify::execute_verify(
-                model, target, config, base_url, api_key, protocol, json, agentic,
+                model,
+                target,
+                config,
+                base_url,
+                api_key,
+                protocol,
+                json,
+                agentic,
+                no_deep_wrapper_probe,
             )
             .await?;
         }

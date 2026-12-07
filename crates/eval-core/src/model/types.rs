@@ -208,6 +208,12 @@ pub struct ModelConfig {
     pub extra_body: Option<HashMap<String, serde_json::Value>>, // Custom backend parameters
     pub price_per_input_million: Option<f64>, // USD per 1M input tokens
     pub price_per_output_million: Option<f64>, // USD per 1M output tokens
+    /// Whole-request HTTP timeout in seconds (default 120).
+    pub request_timeout_s: Option<u64>,
+    /// Idle timeout between SSE chunks in seconds (default 35).
+    pub sse_idle_timeout_s: Option<u64>,
+    /// Upper bound for dynamic max_tokens expansion (default 16384).
+    pub max_tokens_ceiling: Option<u32>,
 }
 
 impl ModelConfig {
@@ -232,6 +238,9 @@ impl ModelConfig {
             extra_body: None,
             price_per_input_million: None,
             price_per_output_million: None,
+            request_timeout_s: None,
+            sse_idle_timeout_s: None,
+            max_tokens_ceiling: None,
         }
     }
 

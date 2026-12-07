@@ -47,7 +47,7 @@ impl OpenAICompatibleClient {
 
         let http_client = reqwest::Client::builder()
             .default_headers(headers)
-            .timeout(Duration::from_secs(120))
+            .timeout(Duration::from_secs(config.request_timeout_s.unwrap_or(120)))
             .build()?;
 
         let base_url = config
@@ -177,8 +177,12 @@ impl ModelClient for OpenAICompatibleClient {
             }
         }
 
+        // Only send max_tokens when the operator configured one. Forcing a
+        // default truncates long reasoning outputs and doubles cost via the
+        // length-retry below.
+        let max_tokens_configured = self.config.max_tokens.is_some();
         let mut current_max_tokens = self.config.max_tokens.unwrap_or(4096);
-        body["max_tokens"] = json!(current_max_tokens);
+        let mut carried_usage = TokenUsage::default();
 
         let mut attempts = 0;
         let max_attempts = 3;
@@ -193,8 +197,13 @@ impl ModelClient for OpenAICompatibleClient {
 
             match req_res {
                 Ok(resp) => {
-                    if resp.finish_reason.as_deref() == Some("length") && attempts < max_attempts {
-                        current_max_tokens = (current_max_tokens * 2).min(16384);
+                    if resp.finish_reason.as_deref() == Some("length")
+                        && attempts < max_attempts
+                        && max_tokens_configured
+                    {
+                        accumulate_usage(&mut carried_usage, &resp.usage);
+                        current_max_tokens = (current_max_tokens * 2)
+                            .min(self.config.max_tokens_ceiling.unwrap_or(16384));
                         body["max_tokens"] = json!(current_max_tokens);
                         tracing::warn!(
                             "Response truncated (finish_reason=length) on attempt {attempts}, dynamically expanding max_tokens to {current_max_tokens} and retrying..."
@@ -208,11 +217,14 @@ impl ModelClient for OpenAICompatibleClient {
                         && resp.tool_calls.is_none()
                         && attempts < max_attempts
                     {
+                        accumulate_usage(&mut carried_usage, &resp.usage);
                         tracing::warn!("Model returned empty output on attempt {attempts}, retrying in {retry_delay:?}...");
                         tokio::time::sleep(retry_delay).await;
                         retry_delay *= 2;
                         continue;
                     }
+                    let mut resp = resp;
+                    accumulate_usage(&mut resp.usage, &carried_usage);
                     return Ok(resp);
                 }
                 Err(e) => {
@@ -226,9 +238,11 @@ impl ModelClient for OpenAICompatibleClient {
                     // Fallback to robust non-streaming HTTP POST request as ultimate safety net
                     tracing::warn!("All {max_attempts} streaming attempts failed ({e}). Falling back to non-streaming request...");
                     let start_time = Instant::now();
-                    return self
+                    let mut resp = self
                         .execute_non_streaming_request(&body, messages, start_time)
-                        .await;
+                        .await?;
+                    accumulate_usage(&mut resp.usage, &carried_usage);
+                    return Ok(resp);
                 }
             }
         }
@@ -254,22 +268,43 @@ impl OpenAICompatibleClient {
         let mut completion_tokens = 0u32;
 
         loop {
-            let next_event = tokio::time::timeout(Duration::from_secs(35), stream.next()).await;
+            let idle = Duration::from_secs(self.config.sse_idle_timeout_s.unwrap_or(35));
+            let remaining = super::CASE_DEADLINE
+                .try_with(|deadline| deadline.saturating_duration_since(Instant::now()))
+                .ok();
+            let deadline_hit = remaining.map(|r| r.is_zero()).unwrap_or(false);
+            if deadline_hit && !full_text.is_empty() {
+                tracing::warn!("Soft case deadline reached; returning partial output.");
+                finish_reason = Some("timeout_partial".to_string());
+                break;
+            }
+            let wait = remaining.map(|r| idle.min(r)).unwrap_or(idle);
+            let next_event = tokio::time::timeout(wait, stream.next()).await;
             let event_res = match next_event {
                 Ok(Some(ev_res)) => ev_res,
                 Ok(None) => break,
                 Err(_) => {
+                    let deadline_now = super::CASE_DEADLINE
+                        .try_with(|deadline| Instant::now() >= *deadline)
+                        .unwrap_or(false);
+                    if deadline_now && (!full_text.is_empty() || !reasoning_text.is_empty()) {
+                        tracing::warn!(
+                            "Soft case deadline reached mid-stream; salvaging partial output."
+                        );
+                        finish_reason = Some("timeout_partial".to_string());
+                        break;
+                    }
                     if !full_text.is_empty()
                         || !reasoning_text.is_empty()
                         || !raw_tool_calls.is_empty()
                     {
                         tracing::info!(
-                            "SSE stream chunk timed out after 35s. Salvaging accumulated response."
+                            "SSE stream chunk timed out. Salvaging accumulated response."
                         );
                         break;
                     } else {
                         return Err(anyhow::anyhow!(
-                            "SSE stream timed out waiting for chunk from server (exceeded 35s)"
+                            "SSE stream timed out waiting for chunk from server"
                         ));
                     }
                 }
@@ -582,4 +617,14 @@ impl OpenAICompatibleClient {
             raw_response: None,
         })
     }
+}
+
+/// Add usage from a discarded retry attempt so cost accounting reflects every
+/// billed request, not just the last one.
+fn accumulate_usage(total: &mut TokenUsage, extra: &TokenUsage) {
+    total.prompt_tokens = total.prompt_tokens.saturating_add(extra.prompt_tokens);
+    total.completion_tokens = total
+        .completion_tokens
+        .saturating_add(extra.completion_tokens);
+    total.total_tokens = total.total_tokens.saturating_add(extra.total_tokens);
 }

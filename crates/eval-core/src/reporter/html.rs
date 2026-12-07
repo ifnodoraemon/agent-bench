@@ -1,12 +1,25 @@
 use crate::metrics::ModelBenchmarkSummary;
 use chrono::Local;
+use serde_json;
 
 pub struct HtmlReporter;
 
 impl HtmlReporter {
     pub fn generate_html(summaries: &[ModelBenchmarkSummary]) -> String {
+        Self::generate_html_with_limit(summaries, 2000)
+    }
+
+    /// Render HTML with per-case model outputs/reasoning truncated to
+    /// `max_output_chars` (0 = keep everything). The full data stays in the
+    /// JSON result file; this only bounds the embedded dashboard payload.
+    pub fn generate_html_with_limit(
+        summaries: &[ModelBenchmarkSummary],
+        max_output_chars: usize,
+    ) -> String {
         let now = Local::now().format("%Y-%m-%d %H:%M:%S").to_string();
-        let summaries_json = serde_json::to_string(summaries)
+        let mut value = serde_json::to_value(summaries).unwrap_or(serde_json::Value::Null);
+        truncate_embedded_outputs(&mut value, max_output_chars);
+        let summaries_json = serde_json::to_string(&value)
             .unwrap_or_else(|_| "[]".to_string())
             .replace('<', "\\u003c")
             .replace('>', "\\u003e")
@@ -97,6 +110,32 @@ impl HtmlReporter {
                     "badge-danger"
                 };
 
+                // Valid accuracy excludes cases whose model call failed with an
+                // infra/API error; coverage is the share of cases actually
+                // evaluated. Show both next to Micro Acc so an infra outage can
+                // never be misread as a model quality drop.
+                let valid_acc_pct = s.valid_accuracy * 100.0;
+                let valid_acc_class = if valid_acc_pct >= 85.0 {
+                    "badge-success"
+                } else if valid_acc_pct >= 60.0 {
+                    "badge-warning"
+                } else {
+                    "badge-danger"
+                };
+                let valid_bar_color = if valid_acc_pct >= 85.0 {
+                    "var(--accent-emerald)"
+                } else if valid_acc_pct >= 60.0 {
+                    "var(--accent-amber)"
+                } else {
+                    "var(--accent-rose)"
+                };
+                let coverage_pct = s.coverage * 100.0;
+                let errored_note = if s.errored_cases > 0 {
+                    format!(", ⚠ {} errored", s.errored_cases)
+                } else {
+                    String::new()
+                };
+
                 format!(
                     r#"<tr>
                     <td class="text-center">{}</td>
@@ -107,6 +146,14 @@ impl HtmlReporter {
                             <span class="badge {}">{:.1}%</span>
                             <span class="acc-count">({}/{})</span>
                             <div class="mini-progress-bg"><div class="mini-progress-fill" style="width: {:.1}%; background: {};"></div></div>
+                        </div>
+                    </td>
+                    <td>
+                        <div class="acc-cell">
+                            <span class="badge {}">{:.1}%</span>
+                            <span class="acc-count">({}/{} evaluated{})</span>
+                            <div class="mini-progress-bg"><div class="mini-progress-fill" style="width: {:.1}%; background: {};"></div></div>
+                            <span class="acc-count">coverage {:.1}%</span>
                         </div>
                     </td>
                     <td><span class="badge {}">{:.1}%</span></td>
@@ -127,6 +174,14 @@ impl HtmlReporter {
                     s.total_cases,
                     acc_pct,
                     bar_color,
+                    valid_acc_class,
+                    valid_acc_pct,
+                    s.valid_cases,
+                    s.total_cases,
+                    errored_note,
+                    valid_acc_pct,
+                    valid_bar_color,
+                    coverage_pct,
                     macro_acc_class,
                     macro_acc_pct,
                     frontier_acc_class,
@@ -807,6 +862,7 @@ const HTML_TEMPLATE: &str = r##"<!DOCTYPE html>
         <div class="card">
             <div class="card-header">
                 <h2 class="card-title">🏆 综合评测天梯榜 (Model Leaderboard)</h2>
+                <div class="acc-count" style="margin-top: 0.35rem;">Micro Acc 沿用旧口径：模型调用失败（HTTP 401/403 配额、5xx、网络错误）也计入失败样本；Valid Acc 仅统计实际完成评测的用例（排除未评测的调用错误），coverage = 有效用例 / 总用例。</div>
             </div>
             <div class="table-responsive">
                 <table>
@@ -816,6 +872,7 @@ const HTML_TEMPLATE: &str = r##"<!DOCTYPE html>
                             <th>模型名称</th>
                             <th>Elo 天梯分</th>
                             <th style="min-width: 200px;">样本准确率 (Micro Acc)</th>
+                            <th style="min-width: 200px;">有效准确率 (Valid Acc)</th>
                             <th>领域宏观均分 (Macro Acc)</th>
                             <th>L4/L5 极限战力 (Frontier)</th>
                             <th>加权综合指数</th>
@@ -866,7 +923,8 @@ const HTML_TEMPLATE: &str = r##"<!DOCTYPE html>
                 <div class="filter-group">
                     <input type="text" id="searchInput" class="search-input" placeholder="🔍 搜索 Case ID / 报错原因...">
                     <button class="filter-btn active" data-filter="all">全部</button>
-                    <button class="filter-btn" data-filter="fail" style="color: var(--accent-rose);">仅看失败</button>
+                    <button class="filter-btn" data-filter="fail" style="color: var(--accent-rose);">仅看答错 (Failed)</button>
+                    <button class="filter-btn" data-filter="error" style="color: var(--accent-amber);">仅看未评测 (Errored)</button>
                     <button class="filter-btn" data-filter="l4_l5" style="color: #c084fc; font-weight: 700;">⚡ 仅看 L4/L5 难题</button>
                     <button class="filter-btn" data-filter="pass" style="color: var(--accent-emerald);">仅看成功</button>
                     <button class="filter-btn" onclick="exportCasesToCsv()" style="color: var(--accent-sky); font-weight: 600;">📥 导出 CSV</button>
@@ -1182,8 +1240,11 @@ __SUMMARIES_JSON__
             if (!currentModel || !currentModel.case_results) return;
 
             let filtered = currentModel.case_results.filter(c => {
-                if (currentFilter === "pass" && !c.passed) return false;
-                if (currentFilter === "fail" && c.passed) return false;
+                const isErrored = !!(c.error && c.error.length > 0);
+                if (currentFilter === "pass" && (!c.passed || isErrored)) return false;
+                // "fail" means wrong answer only: infra errors are NOT model failures.
+                if (currentFilter === "fail" && (c.passed || isErrored)) return false;
+                if (currentFilter === "error" && !isErrored) return false;
                 if (currentFilter === "l4_l5") {
                     const tier = c.difficulty || (c.test_case_id.includes('_hard_') || c.test_case_id.includes('putnam') || c.test_case_id.includes('swe_hard') ? 'L5' : (c.test_case_id.includes('agent_') || c.test_case_id.includes('sec_') || c.test_case_id.includes('devops_') ? 'L4' : 'L3'));
                     if (tier !== "L4" && tier !== "L5") return false;
@@ -1192,7 +1253,8 @@ __SUMMARIES_JSON__
                     const matchId = c.test_case_id.toLowerCase().includes(currentSearch);
                     const matchReason = (c.reason || "").toLowerCase().includes(currentSearch);
                     const matchOutput = (c.model_output || "").toLowerCase().includes(currentSearch);
-                    if (!matchId && !matchReason && !matchOutput) return false;
+                    const matchError = (c.error || "").toLowerCase().includes(currentSearch);
+                    if (!matchId && !matchReason && !matchOutput && !matchError) return false;
                 }
                 return true;
             });
@@ -1206,9 +1268,12 @@ __SUMMARIES_JSON__
             filtered.forEach(c => {
                 const item = document.createElement("div");
                 item.className = "case-item";
-                const statusBadge = c.passed
-                    ? '<span class="badge badge-success">PASS</span>'
-                    : '<span class="badge badge-danger">FAIL</span>';
+                const isErrored = !!(c.error && c.error.length > 0);
+                const statusBadge = isErrored
+                    ? '<span class="badge badge-warning">ERROR 未评测</span>'
+                    : (c.passed
+                        ? '<span class="badge badge-success">PASS</span>'
+                        : '<span class="badge badge-danger">FAIL 答错</span>');
 
                 const tier = c.difficulty || (c.test_case_id.includes('_hard_') || c.test_case_id.includes('putnam') || c.test_case_id.includes('swe_hard') ? 'L5' : (c.test_case_id.includes('agent_') || c.test_case_id.includes('sec_') || c.test_case_id.includes('devops_') ? 'L4' : (['medical', 'legal', 'finance', 'science', 'humanities', 'math_logic'].includes(c.category) ? 'L3' : 'L2')));
                 const tierBadge = `<span class="badge badge-tier-${tier.toLowerCase()}">${tier}</span>`;
@@ -1241,8 +1306,8 @@ __SUMMARIES_JSON__
                 if (c.error && c.error.trim().length > 0) {
                     errorSection = `
                         <div class="case-section">
-                            <div class="section-label" style="color: var(--accent-rose);">⚠️ 异常错误详情 (Error Detail)</div>
-                            <div class="code-box" style="color: var(--accent-rose); border-left: 3px solid var(--accent-rose);">${escapeHtml(c.error)}</div>
+                            <div class="section-label" style="color: var(--accent-amber);">⚠️ 调用错误 / 未评测 (Infra Error — NOT a model failure)</div>
+                            <div class="code-box" style="color: var(--accent-amber); border-left: 3px solid var(--accent-amber);">${escapeHtml(c.error)}</div>
                         </div>
                     `;
                 }
@@ -1290,18 +1355,22 @@ __SUMMARIES_JSON__
 
         function exportCasesToCsv() {
             if (!currentModel || !currentModel.case_results) return;
-            const rows = [["Test Case ID", "Category", "Difficulty", "Passed", "Score", "Latency (ms)", "Tokens Prompt", "Tokens Completion", "Reason"]];
+            const rows = [["Test Case ID", "Category", "Difficulty", "Status", "Passed", "Score", "Latency (ms)", "Tokens Prompt", "Tokens Completion", "Reason", "Error (infra)"]];
             currentModel.case_results.forEach(c => {
+                const isErrored = !!(c.error && c.error.length > 0);
+                const status = isErrored ? "ERROR" : (c.passed ? "PASS" : "FAIL");
                 rows.push([
                     `"${c.test_case_id}"`,
                     `"${c.category}"`,
                     `"${c.difficulty || ''}"`,
+                    `"${status}"`,
                     c.passed ? "PASS" : "FAIL",
                     c.score.toFixed(4),
                     c.latency_ms,
                     c.prompt_tokens,
                     c.completion_tokens,
-                    `"${(c.reason || '').replace(/"/g, '""')}"`
+                    `"${(c.reason || '').replace(/"/g, '""')}"`,
+                    `"${(c.error || '').replace(/"/g, '""')}"`
                 ]);
             });
             const csvContent = "data:text/csv;charset=utf-8,\uFEFF" + rows.map(e => e.join(",")).join("\n");
@@ -1325,4 +1394,34 @@ fn escape_html(text: &str) -> String {
         .replace('>', "&gt;")
         .replace('"', "&quot;")
         .replace('\'', "&#39;")
+}
+
+/// Truncate `model_output` / `reasoning_content` inside the embedded JSON so
+/// the dashboard stays small; never mutates the saved result file.
+fn truncate_embedded_outputs(value: &mut serde_json::Value, limit: usize) {
+    if limit == 0 {
+        return;
+    }
+    let Some(summaries) = value.as_array_mut() else {
+        return;
+    };
+    for summary in summaries {
+        let Some(cases) = summary
+            .get_mut("case_results")
+            .and_then(|c| c.as_array_mut())
+        else {
+            continue;
+        };
+        for case in cases {
+            for key in ["model_output", "reasoning_content"] {
+                let Some(text) = case.get(key).and_then(|v| v.as_str()) else {
+                    continue;
+                };
+                if text.chars().count() > limit {
+                    let truncated: String = text.chars().take(limit).collect();
+                    case[key] = serde_json::json!(format!("{truncated}…[truncated]"));
+                }
+            }
+        }
+    }
 }

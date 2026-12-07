@@ -20,6 +20,7 @@ pub async fn execute_verify(
     protocol: Option<String>,
     as_json: bool,
     agentic: bool,
+    no_deep_wrapper_probe: bool,
 ) -> Result<()> {
     // 1. Resolve model config
     let model_id_or_name = model.unwrap_or_else(|| "mock-pro".to_string());
@@ -139,8 +140,33 @@ pub async fn execute_verify(
             crosscheck_cases.len()
         );
     }
-    let report = ModelVerifier::verify_with_benchmark(
+    // Complete the system-prompt (wrapper) probe: the sentinel answer alone only
+    // says "injection cannot be ruled out". The staged follow-up extraction runs
+    // on a LOW-max_tokens clone so the 5 extra requests stay cheap.
+    let deep_probe_client = if no_deep_wrapper_probe {
+        None
+    } else {
+        let mut deep_cfg = model_config.clone();
+        deep_cfg.max_tokens = Some(deep_cfg.max_tokens.unwrap_or(1024).min(1024));
+        create_client(deep_cfg).ok()
+    };
+    // Extra cheap request with a different reasoning_effort is what proves the
+    // injected `thinking_effort` line is dynamic (default -> max, low -> low).
+    let effort_probe_clients: Vec<std::sync::Arc<dyn eval_core::model::ModelClient>> =
+        if no_deep_wrapper_probe {
+            Vec::new()
+        } else {
+            let mut low_cfg = model_config.clone();
+            low_cfg.max_tokens = Some(low_cfg.max_tokens.unwrap_or(1024).min(1024));
+            low_cfg.reasoning_effort = Some("low".to_string());
+            create_client(low_cfg).ok().into_iter().collect()
+        };
+    let effort_probe_refs: Vec<&dyn eval_core::model::ModelClient> =
+        effort_probe_clients.iter().map(|c| c.as_ref()).collect();
+    let report = ModelVerifier::verify_with_benchmark_and_probe(
         &*client,
+        deep_probe_client.as_deref(),
+        &effort_probe_refs,
         Some(&claimed_target_owned),
         &crosscheck_cases,
     )
@@ -218,6 +244,7 @@ fn print_terminal_report(report: &VerificationReport) {
     println!("\n【各项高敏探针检测明细】:");
     println!("{table}");
     print_signals(report);
+    print_wrapper_analysis(report);
 
     // Table of baseline drift if available
     if let Some(ref drift) = report.baseline_drift {
@@ -396,6 +423,47 @@ fn print_agent_audit_report(report: &AgentAuditReport) {
 
     print_agent_signals(report);
     println!("══════════════════════════════════════════════════════════════════════════════\n");
+}
+
+fn print_wrapper_analysis(report: &VerificationReport) {
+    let Some(a) = report.wrapper_analysis.as_ref() else {
+        return;
+    };
+    println!("\n【System Prompt（wrapper）分阶段深挖】:");
+    println!("  - wrapper 类型 : {}", a.wrapper_type);
+    if let Some(n) = a.system_message_count {
+        println!("  - 观测到 system 消息数 : {n}");
+    }
+    println!(
+        "  - 请求数/拒绝数/未评测 : {} / {} / {}",
+        a.requests,
+        a.refusals,
+        a.evidence
+            .iter()
+            .filter(|e| e.response_text.starts_with("[请求错误]"))
+            .count()
+    );
+    if !a.stable_findings.is_empty() {
+        println!("  - 稳定证据（≥2 次独立请求一致，可引用）:");
+        for f in &a.stable_findings {
+            println!("      • {f}");
+        }
+    }
+    if !a.unstable_findings.is_empty() {
+        println!("  - 未稳定片段（单次出现，可能是模型编造，勿引用）:");
+        for f in a.unstable_findings.iter().take(5) {
+            println!("      · {f}");
+        }
+    }
+    if !a.effort_mapping.is_empty() {
+        println!("  - reasoning_effort → 注入的 thinking_effort:");
+        for (k, v) in &a.effort_mapping {
+            println!("      {k} → {v}");
+        }
+    }
+    if !a.risk_flags.is_empty() {
+        println!("  - wrapper 风险: {}", a.risk_flags.join(" | "));
+    }
 }
 
 fn print_baseline_drift_table(drift: &BaselineDriftReport) {

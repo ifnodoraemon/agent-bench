@@ -1,3 +1,14 @@
+//! Built-in library of officially published model baselines, consumed by the
+//! drift verifier (`evaluate_baseline_drift`) and by the dashboard
+//! `/api/baselines` endpoint.
+//!
+//! Entries with `verified: false` are illustrative placeholders only: they are
+//! never used to issue drift verdicts (`evaluate_baseline_drift` short-circuits
+//! and reports `baseline_found: false`). A verified entry must cite the primary
+//! artifact — official technical report / model card / leaderboard — for every
+//! published score; numbers that cannot be traced to such an artifact must not
+//! be listed here.
+
 use serde::{Deserialize, Serialize};
 use std::sync::LazyLock;
 
@@ -485,28 +496,45 @@ pub static OFFICIAL_BASELINES: LazyLock<Vec<OfficialModelBaseline>> = LazyLock::
             ],
         },
         // 17. Kimi K3 (2026-07)
+        //
+        // Verified against the primary artifact: Kimi Team, "Kimi K3: Open
+        // Frontier Intelligence", arXiv:2607.24653 v2, Table 2 (main eval) and
+        // Table 5 (cited third-party leaderboards). Kimi K3 publishes NO
+        // MATH-500 / MMLU(-Pro) / IFEval / SWE-bench Verified / AIME /
+        // LiveCodeBench rows — those ids must not appear here.
         OfficialModelBaseline {
             canonical_id: "kimi-k3".to_string(),
             display_name: "Kimi K3".to_string(),
             vendor: "Moonshot AI".to_string(),
             release_date: "2026-07".to_string(),
-            tech_report_title: "Kimi K3: 2.8-Trillion Parameter Open-Weights Reasoning and 1M Context".to_string(),
-            tech_report_url: "https://moonshot.cn/research/kimi-k3".to_string(),
-            verified: false,
+            tech_report_title: "Kimi K3: Open Frontier Intelligence".to_string(),
+            tech_report_url: "https://arxiv.org/abs/2607.24653".to_string(),
+            verified: true,
             scores: vec![
-                bm("arena_elo", "Code Arena WebDev", "Web 前端竞技场", 1682.0, "Elo", "Code Arena Jul 2026"),
-                bm("swe_bench_verified", "SWE-bench Verified", "工程 Agent 代码解决率", 59.4, "%", "Moonshot K3 Technical Report"),
-                bm("math_500", "MATH-500", "高阶数学定理推理", 97.8, "%", "Moonshot K3 Technical Report"),
-                bm("aime_2026", "AIME 2026", "数学竞赛 Pass@1", 82.5, "%", "Moonshot K3 Technical Report"),
-                bm("mmlu_pro", "MMLU-Pro", "高阶通识多学科综合", 88.5, "%", "Moonshot K3 Technical Report"),
-                bm("gpqa_diamond", "GPQA Diamond", "博士级跨学科深层推理", 81.2, "%", "Moonshot K3 Technical Report"),
-                bm("ifeval", "IFEval", "严格指令遵循精度", 91.2, "%", "Moonshot K3 Technical Report"),
-                bm("livecodebench", "Terminal-Bench", "终端代码解决率", 61.2, "%", "Moonshot K3 Technical Report"),
+                bm("gpqa_diamond", "GPQA Diamond", "博士级跨学科深层推理", 93.5, "%", "arXiv:2607.24653v2 Table 2 (thinking=max, temp=1.0, top-p=0.95, no tools)"),
+                bm("hle_full", "HLE-Full (no tools)", "极高难度专家级知识推理", 43.5, "%", "arXiv:2607.24653v2 Table 2 (thinking=max, temp=1.0, top-p=0.95, no tools)"),
+                bm("hle_full_tools", "HLE-Full (with general tools)", "极高难度专家级知识推理（工具增强）", 56.0, "%", "arXiv:2607.24653v2 Table 2 (thinking=max, temp=1.0, general tools)"),
+                bm("aa_lcr", "AA-LCR", "长上下文检索推理", 74.7, "%", "arXiv:2607.24653v2 Table 2 (thinking=max; Artificial Analysis run as of 2026-07-23)"),
+                bm("critpt", "CritPt", "竞赛物理推理", 23.4, "%", "arXiv:2607.24653v2 Table 2 (thinking=max; Artificial Analysis run as of 2026-07-23)"),
+                bm("deepswe_v1_1", "DeepSWE v1.1", "工程 Agent 代码解决率", 67.5, "%", "arXiv:2607.24653v2 Table 2 (Kimi Code harness, temp=1.0, top-p=1.0)"),
+                bm("terminal_bench_2_1", "Terminal-Bench 2.1", "自主终端智能体任务解决率", 88.3, "%", "arXiv:2607.24653v2 Table 2 (Kimi Code harness, best across harnesses)"),
+                bm("frontierswe", "FrontierSWE", "前沿工程代码修复率", 81.2, "dominance", "arXiv:2607.24653v2 Table 2 (Kimi Code harness, official dominance script 2026-07-16)"),
+                bm("browsecomp", "BrowseComp", "深度联网检索与信息综合", 91.2, "%", "arXiv:2607.24653v2 Table 2 (agent scaffold, 300K-token context compaction)"),
+                bm("mcpmark_verified", "MCPMark-Verified", "MCP 工具调用智能体", 94.5, "%", "arXiv:2607.24653v2 Table 2 (agent scaffold, MCP tool use)"),
+                bm("osworld_verified", "OSWorld-Verified", "计算机操作 GUI Agent", 84.8, "%", "arXiv:2607.24653v2 Table 2 (computer-use agent scaffold)"),
+                bm("gdpval_aa_v2", "GDPval-AA v2", "经济价值知识工作评估", 1686.0, "Elo", "arXiv:2607.24653v2 Table 2 (Artificial Analysis run as of 2026-07-23)"),
+                bm("aa_briefcase", "AA-Briefcase", "智能体知识工作竞技", 1548.0, "Elo", "arXiv:2607.24653v2 Table 2 (Artificial Analysis run as of 2026-07-23)"),
+                bm("webdev_arena", "WebDev Arena", "Web 前端竞技场", 1678.0, "Elo", "arXiv:2607.24653v2 Table 5 (rank #1/99)"),
+                bm("text_arena", "Text Arena", "文本生成竞技场", 1486.0, "Elo", "arXiv:2607.24653v2 Table 5 (rank #8/200)"),
+                bm("agent_arena", "Agent Arena", "智能体竞技场", 9.1, "score", "arXiv:2607.24653v2 Table 5 (rank #4/37)"),
+                bm("aa_intelligence_index", "Artificial Analysis Intelligence Index v4.1", "综合智能指数", 57.1, "index", "arXiv:2607.24653v2 Table 5 (Artificial Analysis v4.1 index, rank #4/580)"),
             ],
             primary_traits: vec![
-                "月之暗面 2.8T 超大规模稀疏 MoE 架构".to_string(),
-                "Code Arena WebDev 排名榜首".to_string(),
-                "原生 1M 超长文本即时召回与极速推理".to_string(),
+                "2.8T 总参数 / 104B 激活参数 MoE 架构".to_string(),
+                "1,048,576 token（1M）原生上下文窗口".to_string(),
+                "开放权重，采用 Kimi K3 License".to_string(),
+                "API 定价每 MTok $3 输入 / $15 输出 / $0.30 缓存命中".to_string(),
+                "已被 Kimi K3.1 Pro（2026-11）取代，Artificial Analysis 标记为 deprecated".to_string(),
             ],
         },
         // 18. Qwen 3.8-Max (2026-08)
@@ -982,6 +1010,58 @@ mod tests {
             resolve_canonical_id("qwen-2.5-72b-instruct"),
             Some("qwen-2-5-72b")
         );
+    }
+
+    #[test]
+    fn test_kimi_k3_baseline_is_verified_and_sourced() {
+        let k3 = get_official_baseline("kimi-k3").expect("Kimi K3 baseline must exist");
+        assert!(
+            k3.verified,
+            "Kimi K3 entry must be verified against the primary artifact"
+        );
+        assert_eq!(k3.release_date, "2026-07");
+        assert_eq!(k3.tech_report_title, "Kimi K3: Open Frontier Intelligence");
+        assert_eq!(k3.tech_report_url, "https://arxiv.org/abs/2607.24653");
+
+        // Every published row must cite the primary artifact (arXiv:2607.24653).
+        for metric in &k3.scores {
+            assert!(
+                metric.citation.contains("2607.24653"),
+                "Kimi K3 row {} lacks a primary-artifact citation: {}",
+                metric.benchmark_id,
+                metric.citation
+            );
+        }
+
+        // Fabricated / non-existent official rows must stay removed.
+        for fabricated in [
+            "math_500",
+            "mmlu_pro",
+            "ifeval",
+            "swe_bench_verified",
+            "aime_2026",
+            "livecodebench",
+            "arena_elo",
+        ] {
+            assert!(
+                !k3.scores.iter().any(|m| m.benchmark_id == fabricated),
+                "fabricated benchmark id {fabricated} must not be listed for Kimi K3"
+            );
+        }
+
+        let gpqa = k3
+            .scores
+            .iter()
+            .find(|m| m.benchmark_id == "gpqa_diamond")
+            .expect("GPQA Diamond row");
+        assert_eq!(gpqa.score, 93.5);
+
+        // No matching local-suite benchmark id => honest "no comparison" outcome
+        // (never fabricate ids to force a drift comparison).
+        let report = evaluate_baseline_drift("kimi-k3", &[("math_500", 97.0)]);
+        assert!(report.baseline_found);
+        assert!(report.comparisons.is_empty());
+        assert!(report.verdict.contains("暂无对应权威指标比对"));
     }
 
     #[test]

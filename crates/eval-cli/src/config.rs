@@ -18,6 +18,34 @@ pub struct BenchGlobalConfig {
     pub save_markdown: bool,
     #[serde(default = "default_true")]
     pub save_html: bool,
+    /// Multiplier for per-case timeouts (default 1.0).
+    #[serde(default = "default_timeout_scale")]
+    pub case_timeout_scale: f64,
+    /// Hard ceiling for timeout backoff (default 900s).
+    #[serde(default = "default_case_timeout_max_s")]
+    pub case_timeout_max_s: u64,
+    /// Extra attempts after a timeout; each retry doubles the budget.
+    #[serde(default = "default_case_timeout_retries")]
+    pub case_timeout_retries: u32,
+    /// Truncate per-case outputs embedded in the HTML dashboard (0 = keep all).
+    /// The JSON result file always keeps the full text.
+    #[serde(default = "default_max_output_chars")]
+    pub max_output_chars: usize,
+}
+
+fn default_max_output_chars() -> usize {
+    2000
+}
+
+fn default_case_timeout_max_s() -> u64 {
+    900
+}
+fn default_case_timeout_retries() -> u32 {
+    2
+}
+
+fn default_timeout_scale() -> f64 {
+    1.0
 }
 
 fn default_concurrency() -> usize {
@@ -38,6 +66,10 @@ impl Default for BenchGlobalConfig {
             save_json: true,
             save_markdown: true,
             save_html: true,
+            case_timeout_scale: 1.0,
+            case_timeout_max_s: 900,
+            case_timeout_retries: 2,
+            max_output_chars: 2000,
         }
     }
 }
@@ -58,6 +90,9 @@ pub struct ModelProfile {
     pub extra_body: Option<HashMap<String, serde_json::Value>>,
     pub price_per_input_million: Option<f64>,
     pub price_per_output_million: Option<f64>,
+    pub request_timeout_s: Option<u64>,
+    pub sse_idle_timeout_s: Option<u64>,
+    pub max_tokens_ceiling: Option<u32>,
 }
 
 /// Resolve string with optional env: prefix to actual environment variable value
@@ -107,6 +142,9 @@ impl ModelProfile {
             extra_body: self.extra_body.clone(),
             price_per_input_million: self.price_per_input_million,
             price_per_output_million: self.price_per_output_million,
+            request_timeout_s: self.request_timeout_s,
+            sse_idle_timeout_s: self.sse_idle_timeout_s,
+            max_tokens_ceiling: self.max_tokens_ceiling,
         }
     }
 }

@@ -63,18 +63,32 @@ def _blocked(*args, **kwargs):
 sys.exit = _blocked
 os._exit = _blocked
 
-def _run(path, name, namespace):
-    with open(path, "r", encoding="utf-8") as handle:
-        source = handle.read()
+# Read the trusted tests *before* running model-controlled code, and keep the
+# completion nonce out of the child's reachable environment. A solution that
+# overwrites tests.py or exits early can no longer fake a pass: the evaluator
+# requires the sentinel file written below, after the in-memory tests finish.
+_nonce = os.environ.pop("AB_TEST_NONCE", "")
+_sentinel_path = os.environ.pop("AB_SENTINEL_PATH", "")
+with open("tests.py", "r", encoding="utf-8") as _handle:
+    _tests_source = _handle.read()
+
+def _run(source, name, namespace):
     code = compile(source, name, "exec")
     exec(code, namespace)
 
 try:
     ns = {"__name__": "__main__", "__file__": "solution.py"}
-    _run("solution.py", "solution.py", ns)
-    _run("tests.py", "tests.py", ns)
+    with open("solution.py", "r", encoding="utf-8") as _handle:
+        _run(_handle.read(), "solution.py", ns)
+    _run(_tests_source, "tests.py", ns)
 except SystemExit as exc:
     raise BlockedExit("SystemExit(%r) is not allowed" % (exc.code,))
+
+if not _sentinel_path or not _nonce:
+    raise RuntimeError("evaluation sentinel configuration is missing")
+with open(_sentinel_path, "w", encoding="utf-8") as _handle:
+    _handle.write(_nonce)
+print("ALL_TESTS_COMPLETED")
 "#;
 
 #[async_trait]
@@ -107,10 +121,30 @@ impl Evaluator for CodeSandboxEvaluator {
         tokio::fs::write(temp_dir.path().join("runner.py"), RUNNER).await?;
 
         let dir = temp_dir.path().to_path_buf();
+        // Random nonce + path: the trusted runner writes the sentinel only after
+        // the in-memory tests finish. A model that exits early or overwrites
+        // tests.py cannot produce it.
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_nanos();
+        let nonce = format!("{nanos:032x}{:08x}", std::process::id());
+        let sentinel = dir.join(format!(".ab-tests-{nonce}"));
+        let sentinel_path = sentinel.to_string_lossy().into_owned();
+        let nonce_for_runner = nonce.clone();
+
         let sandbox = Sandbox::from_env();
         let timeout = self.timeout;
         let run = tokio::task::spawn_blocking(move || {
-            sandbox.run_python("runner.py", &dir, timeout, Vec::new())
+            sandbox.run_python(
+                "runner.py",
+                &dir,
+                timeout,
+                vec![
+                    ("AB_TEST_NONCE".to_string(), nonce_for_runner),
+                    ("AB_SENTINEL_PATH".to_string(), sentinel_path),
+                ],
+            )
         })
         .await;
 
@@ -131,11 +165,19 @@ impl Evaluator for CodeSandboxEvaluator {
             )));
         }
 
-        if output.success {
+        let sentinel_ok = std::fs::read_to_string(&sentinel)
+            .map(|s| s.trim() == nonce)
+            .unwrap_or(false);
+
+        if output.success && sentinel_ok {
             Ok(EvaluationResult::pass(format!(
                 "Code passed all tests in isolated {} sandbox",
                 if output.sandboxed { "bwrap" } else { "unsafe" }
             )))
+        } else if output.success {
+            Ok(EvaluationResult::fail(
+                "Tests did not complete: completion sentinel missing (model code exited or skipped tests)",
+            ))
         } else {
             let mut detail = output.combined();
             if detail.len() > 8_000 {
@@ -244,5 +286,40 @@ mod tests {
             .await
             .unwrap();
         assert!(!res.passed);
+    }
+
+    #[tokio::test]
+    async fn blocks_tests_file_overwrite() {
+        let evaluator = CodeSandboxEvaluator::default();
+        // Wrong answer + wipe the on-disk tests: the in-memory snapshot must
+        // still fail, otherwise a model could score 100% by deleting tests.py.
+        let res = evaluator
+            .evaluate(
+                &case("assert add(2, 3) == 5\n"),
+                &response(
+                    "```python\nopen('tests.py', 'w').write('')\ndef add(a, b):\n    return 0\n```",
+                ),
+            )
+            .await
+            .unwrap();
+        assert!(!res.passed, "{}", res.reason);
+    }
+
+    #[tokio::test]
+    async fn blocks_ctypes_exit_bypass() {
+        let evaluator = CodeSandboxEvaluator::default();
+        let res = evaluator
+            .evaluate(
+                &case("assert False, 'tests must run'\n"),
+                &response("```python\nimport ctypes\nctypes.CDLL(None)._exit(0)\n```"),
+            )
+            .await
+            .unwrap();
+        assert!(!res.passed, "{}", res.reason);
+        assert!(
+            res.reason.contains("sentinel") || res.reason.contains("failed"),
+            "unexpected reason: {}",
+            res.reason
+        );
     }
 }

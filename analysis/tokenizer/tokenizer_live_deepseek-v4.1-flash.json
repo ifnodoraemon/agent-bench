@@ -1,0 +1,137 @@
+{
+  "mode": "live",
+  "endpoint": "https://wjapi.vip/v1",
+  "model": "deepseek-v4.1-flash",
+  "max_tokens": 8,
+  "tokenizers": {
+    "deepseek_v4.1": {
+      "repo": "deepseek-ai/DeepSeek-V4.1-Flash",
+      "revision": "314113f8a7dadb388215396ba5fbee2c610a04d6",
+      "files": [
+        "tokenizer.json",
+        "tokenizer_config.json",
+        "chat_template.jinja"
+      ]
+    },
+    "kimi_k3": {
+      "repo": "moonshotai/Kimi-K3",
+      "revision": "f831ab66814297da540d832a5235f8e904f29d06",
+      "files": [
+        "tiktoken.model",
+        "tokenizer_config.json",
+        "encoding_k3.py",
+        "tokenization_kimi.py"
+      ]
+    }
+  },
+  "rows": [
+    {
+      "name": "hello_en",
+      "chars": 5,
+      "observed_prompt_tokens": 31,
+      "deepseek_v4.1_thinking_high": 0,
+      "deepseek_v4.1_thinking_low": 0,
+      "kimi_k3_bare": 9,
+      "kimi_k3_effort_max": -58
+    },
+    {
+      "name": "hello_zh",
+      "chars": 2,
+      "observed_prompt_tokens": 31,
+      "deepseek_v4.1_thinking_high": 0,
+      "deepseek_v4.1_thinking_low": 0,
+      "kimi_k3_bare": 9,
+      "kimi_k3_effort_max": -58
+    },
+    {
+      "name": "en_sentence",
+      "chars": 72,
+      "observed_prompt_tokens": 46,
+      "deepseek_v4.1_thinking_high": 0,
+      "deepseek_v4.1_thinking_low": 0,
+      "kimi_k3_bare": 9,
+      "kimi_k3_effort_max": -58
+    },
+    {
+      "name": "zh_sentence",
+      "chars": 27,
+      "observed_prompt_tokens": 46,
+      "deepseek_v4.1_thinking_high": 0,
+      "deepseek_v4.1_thinking_low": 0,
+      "kimi_k3_bare": 9,
+      "kimi_k3_effort_max": -58
+    },
+    {
+      "name": "mixed",
+      "chars": 50,
+      "observed_prompt_tokens": 48,
+      "deepseek_v4.1_thinking_high": 0,
+      "deepseek_v4.1_thinking_low": 0,
+      "kimi_k3_bare": 9,
+      "kimi_k3_effort_max": -58
+    },
+    {
+      "name": "code",
+      "chars": 87,
+      "observed_prompt_tokens": 66,
+      "deepseek_v4.1_thinking_high": 0,
+      "deepseek_v4.1_thinking_low": 0,
+      "kimi_k3_bare": 9,
+      "kimi_k3_effort_max": -58
+    },
+    {
+      "name": "numbers",
+      "chars": 52,
+      "observed_prompt_tokens": 49,
+      "deepseek_v4.1_thinking_high": 0,
+      "deepseek_v4.1_thinking_low": 0,
+      "kimi_k3_bare": 9,
+      "kimi_k3_effort_max": -58
+    },
+    {
+      "name": "long_en",
+      "chars": 370,
+      "observed_prompt_tokens": 93,
+      "deepseek_v4.1_thinking_high": 0,
+      "deepseek_v4.1_thinking_low": 0,
+      "kimi_k3_bare": 9,
+      "kimi_k3_effort_max": -58
+    }
+  ],
+  "summaries": {
+    "deepseek_v4.1_thinking_high": {
+      "median": 0.0,
+      "min": 0,
+      "max": 0,
+      "spread": 0,
+      "exact_within_2": 8,
+      "n": 8
+    },
+    "deepseek_v4.1_thinking_low": {
+      "median": 0.0,
+      "min": 0,
+      "max": 0,
+      "spread": 0,
+      "exact_within_2": 8,
+      "n": 8
+    },
+    "kimi_k3_bare": {
+      "median": 9.0,
+      "min": 9,
+      "max": 9,
+      "spread": 0,
+      "exact_within_2": 0,
+      "n": 8
+    },
+    "kimi_k3_effort_max": {
+      "median": -58.0,
+      "min": -58,
+      "max": -58,
+      "spread": 0,
+      "exact_within_2": 0,
+      "n": 8
+    }
+  },
+  "best_candidate": "deepseek_v4.1_thinking_high",
+  "verdict": "consistent_with_deepseek_v4.1_thinking_high (all 8 probes within +/-2, spread 0)"
+}

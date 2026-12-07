@@ -504,12 +504,12 @@ mod group_filter_tests {
     #[test]
     fn group_counts_match_readme() {
         let all = load_all();
-        assert_eq!(all.test_cases.len(), 1514);
-        assert_eq!(all.filter_by_group("foundation").test_cases.len(), 1064);
+        assert_eq!(all.test_cases.len(), 1742);
+        assert_eq!(all.filter_by_group("foundation").test_cases.len(), 1292);
         assert_eq!(all.filter_by_group("agent").test_cases.len(), 100);
         assert_eq!(all.filter_by_group("domain").test_cases.len(), 150);
         assert_eq!(all.filter_by_group("safety").test_cases.len(), 200);
-        assert_eq!(all.filter_by_group("all").test_cases.len(), 1514);
+        assert_eq!(all.filter_by_group("all").test_cases.len(), 1742);
         assert!(!all.filter_by_group("foundation").test_cases.is_empty());
     }
 }

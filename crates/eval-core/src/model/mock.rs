@@ -36,6 +36,13 @@ impl MockClient {
         self
     }
 
+    /// Test helper: set the client's `reasoning_effort` config so deep wrapper
+    /// probes can be exercised with an effort variant.
+    pub fn with_reasoning_effort(mut self, effort: impl Into<String>) -> Self {
+        self.config.reasoning_effort = Some(effort.into());
+        self
+    }
+
     pub fn add_canned_response(
         &self,
         prompt_keyword: impl Into<String>,

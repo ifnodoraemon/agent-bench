@@ -206,8 +206,36 @@ impl Sandbox {
             if self.allow_network {
                 c.arg("--share-net");
             }
-            // Host root is read-only. Only the workspace is writable.
-            c.args(["--ro-bind", "/", "/"]);
+            // Minimal read-only system root. Never bind the host root: model
+            // controlled code could otherwise read ~/.ssh, ~/.aws, other
+            // projects' .env files, etc. Only the toolchain/loader essentials
+            // are exposed; the workspace is re-bound writable below.
+            for p in [
+                "/usr",
+                "/bin",
+                "/sbin",
+                "/lib",
+                "/lib64",
+                "/lib32",
+                "/etc/ssl",
+                "/etc/ca-certificates",
+                "/etc/ld.so.cache",
+                "/etc/passwd",
+                "/etc/group",
+                "/etc/nsswitch.conf",
+                "/etc/localtime",
+            ] {
+                if Path::new(p).exists() {
+                    c.args(["--ro-bind", p, p]);
+                }
+            }
+            if self.allow_network {
+                for p in ["/etc/resolv.conf", "/etc/hosts"] {
+                    if Path::new(p).exists() {
+                        c.args(["--ro-bind", p, p]);
+                    }
+                }
+            }
             // Fresh /tmp; workspace is re-bound after this if it lives under /tmp.
             c.args(["--tmpfs", "/tmp"]);
             c.args(["--dev", "/dev"]);
@@ -256,6 +284,24 @@ impl Sandbox {
         {
             use std::os::unix::process::CommandExt;
             cmd.process_group(0);
+            // Resource caps: model-controlled code must not be able to OOM or
+            // fill the disk of the evaluation host.
+            unsafe {
+                cmd.pre_exec(|| {
+                    let set = |resource: u32, cur: u64, max: u64| {
+                        let limit = libc::rlimit {
+                            rlim_cur: cur as libc::rlim_t,
+                            rlim_max: max as libc::rlim_t,
+                        };
+                        libc::setrlimit(resource as _, &limit);
+                    };
+                    set(libc::RLIMIT_CORE, 0, 0);
+                    set(libc::RLIMIT_AS, 2 << 30, 2 << 30); // 2 GiB address space
+                    set(libc::RLIMIT_FSIZE, 256 << 20, 256 << 20); // 256 MiB file writes
+                    set(libc::RLIMIT_NPROC, 256, 256);
+                    Ok(())
+                });
+            }
         }
 
         let mut child = cmd
@@ -507,6 +553,28 @@ mod tests {
             .unwrap();
         assert_eq!(out.stdout.trim(), "ok");
         assert!(dir.path().join("sandbox-write-test.txt").exists());
+    }
+
+    #[test]
+    fn host_root_is_not_visible() {
+        let sb = sandbox();
+        if !sb.is_isolated() {
+            return;
+        }
+        // The sandbox binds a minimal system root, not the host `/`. A host
+        // root leak would expose /etc/hostname, ~/.ssh, other projects' .env.
+        let out = sb
+            .run_bash(
+                "test -e /etc/hostname && echo ROOT_VISIBLE || echo ROOT_HIDDEN",
+                Path::new("."),
+                Duration::from_secs(5),
+            )
+            .unwrap();
+        assert!(
+            out.stdout.contains("ROOT_HIDDEN"),
+            "host root visible in sandbox: {}",
+            out.stdout
+        );
     }
 
     #[test]

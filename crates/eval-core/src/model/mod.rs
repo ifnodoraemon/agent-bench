@@ -22,6 +22,13 @@ pub use types::{
 use anyhow::Result;
 use std::sync::Arc;
 
+tokio::task_local! {
+    /// Soft per-case deadline. Set by the orchestrator around a single case;
+    /// clients can use it to stop streaming early and return a partial answer
+    /// instead of being dropped by the hard timeout.
+    pub static CASE_DEADLINE: std::time::Instant;
+}
+
 pub fn create_client(config: ModelConfig) -> Result<Arc<dyn ModelClient>> {
     match config.protocol {
         ApiProtocol::OpenAiChat => Ok(Arc::new(OpenAICompatibleClient::new(config)?)),

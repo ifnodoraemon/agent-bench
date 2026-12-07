@@ -7,6 +7,14 @@
 .env.*
 eval_config.toml
 eval_gpustack.toml
+# 所有本地端点/密钥配置一律忽略，只保留脱敏示例
+/eval_config.*.toml
+!/eval_config.example.toml
+
+# Internal-only material (never share)
+/申报材料/
+*.docx
+/datasets_extra/
 
 # Benchmark Output Artifacts
 /results/

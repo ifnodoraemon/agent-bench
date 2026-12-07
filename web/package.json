@@ -1,7 +1,7 @@
 {
   "name": "web",
   "version": "1.0.0",
-  "description": "",
+  "description": "agent-bench visualization dashboard (Vue 3 + Vite)",
   "main": "index.js",
   "type": "module",
   "scripts": {
@@ -11,11 +11,14 @@
   },
   "keywords": [],
   "author": "",
-  "license": "ISC",
+  "license": "MIT OR Apache-2.0",
   "dependencies": {
     "@vitejs/plugin-vue": "^6.0.9",
     "chart.js": "^4.5.1",
     "vite": "^8.3.1",
     "vue": "^3.5.43"
+  },
+  "engines": {
+    "node": "^20.19.0 || >=22.12.0"
   }
 }

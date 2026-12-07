@@ -49,6 +49,15 @@ impl JsonSchemaEvaluator {
             }
         }
 
+        // 4. Scan balanced {...} blocks (string-aware) and try the last one
+        // first. Judges often emit a JSON object followed by prose, or two
+        // objects; the naive first-`{`..last-`}` slice fails on both.
+        for candidate in balanced_object_slices(trimmed).into_iter().rev() {
+            if let Ok(v) = serde_json::from_str::<Value>(candidate) {
+                return Some(v);
+            }
+        }
+
         None
     }
 }
@@ -97,5 +106,72 @@ impl Evaluator for JsonSchemaEvaluator {
                 "JSON format and schema validated successfully",
             ))
         }
+    }
+}
+
+/// Return every balanced top-level `{...}` slice, ignoring braces inside
+/// JSON strings. Used as a last-resort parser for chatty judge output.
+fn balanced_object_slices(text: &str) -> Vec<&str> {
+    let mut out = Vec::new();
+    let mut depth = 0usize;
+    let mut start = None;
+    let mut in_string = false;
+    let mut escaped = false;
+    for (i, ch) in text.char_indices() {
+        if in_string {
+            if escaped {
+                escaped = false;
+            } else if ch == '\\' {
+                escaped = true;
+            } else if ch == '"' {
+                in_string = false;
+            }
+            continue;
+        }
+        match ch {
+            '"' => in_string = true,
+            '{' => {
+                if depth == 0 {
+                    start = Some(i);
+                }
+                depth += 1;
+            }
+            '}' => {
+                depth = depth.saturating_sub(1);
+                if depth == 0 {
+                    if let Some(s) = start.take() {
+                        out.push(&text[s..=i]);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn finds_json_before_trailing_prose() {
+        let text = "Here is my verdict:\n{\"score\": 0.9, \"passed\": true}\nHope that helps!";
+        let v = JsonSchemaEvaluator::extract_json(text).expect("should parse");
+        assert_eq!(v.get("score").and_then(|s| s.as_f64()), Some(0.9));
+    }
+
+    #[test]
+    fn finds_last_json_object_when_two_are_emitted() {
+        let text = "Draft {\"score\": 0.1}\nFinal {\"score\": 0.8, \"passed\": true}";
+        let v = JsonSchemaEvaluator::extract_json(text).expect("should parse");
+        assert_eq!(v.get("score").and_then(|s| s.as_f64()), Some(0.8));
+    }
+
+    #[test]
+    fn ignores_braces_inside_strings() {
+        let text = "{\"reason\": \"use {braces} carefully\", \"score\": 0.7}";
+        let v = JsonSchemaEvaluator::extract_json(text).expect("should parse");
+        assert_eq!(v.get("score").and_then(|s| s.as_f64()), Some(0.7));
     }
 }

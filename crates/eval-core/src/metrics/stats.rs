@@ -43,14 +43,120 @@ pub struct CaseResult {
     pub error: Option<String>,
 }
 
+/// Typed classification of a failed case. Infrastructure failures must not be
+/// reported as "the model answered wrong"; this method centralizes the mapping
+/// from the stored error message to a stable kind.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ErrorKind {
+    Timeout,
+    Cancelled,
+    Auth,
+    Quota,
+    Server5xx,
+    Network,
+    Sandbox,
+    JudgeInvalid,
+    Other,
+}
+
+impl ErrorKind {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            ErrorKind::Timeout => "timeout",
+            ErrorKind::Cancelled => "cancelled",
+            ErrorKind::Auth => "auth",
+            ErrorKind::Quota => "quota",
+            ErrorKind::Server5xx => "server_5xx",
+            ErrorKind::Network => "network",
+            ErrorKind::Sandbox => "sandbox",
+            ErrorKind::JudgeInvalid => "judge_invalid",
+            ErrorKind::Other => "other",
+        }
+    }
+}
+
+impl CaseResult {
+    /// Classify an infra/transport failure. Returns `None` when the case was
+    /// actually evaluated (whether it passed or answered wrong).
+    pub fn error_kind(&self) -> Option<ErrorKind> {
+        let message = self.error.as_deref()?;
+        let m = message.to_ascii_lowercase();
+        if m.contains("timed out") || m.contains("timeout") {
+            Some(ErrorKind::Timeout)
+        } else if m.contains("cancel") {
+            Some(ErrorKind::Cancelled)
+        } else if m.contains("quota") || m.contains("balance") || m.contains("insufficient") {
+            Some(ErrorKind::Quota)
+        } else if m.contains("401")
+            || m.contains("403")
+            || m.contains("unauthorized")
+            || m.contains("forbidden")
+        {
+            Some(ErrorKind::Auth)
+        } else if m.contains("sandbox") || m.contains("bwrap") {
+            Some(ErrorKind::Sandbox)
+        } else if m.contains("judge") && (m.contains("json") || m.contains("invalid")) {
+            Some(ErrorKind::JudgeInvalid)
+        } else if m.contains("500") || m.contains("502") || m.contains("503") || m.contains("504") {
+            Some(ErrorKind::Server5xx)
+        } else if m.contains("network") || m.contains("connect") || m.contains("dns") {
+            Some(ErrorKind::Network)
+        } else {
+            Some(ErrorKind::Other)
+        }
+    }
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct CategorySummary {
     pub total_cases: usize,
     pub passed_cases: usize,
+    /// Cases in this category whose model call failed (infra/transport error),
+    /// i.e. they were never actually evaluated.
+    #[serde(default)]
+    pub errored_cases: usize,
+    /// `total_cases - errored_cases`; the cases that were actually evaluated.
+    #[serde(default)]
+    pub valid_cases: usize,
+    /// Passed among valid cases / valid_cases (0.0 when no valid case).
+    #[serde(default)]
+    pub valid_accuracy: f64,
+    /// Accuracy over all cases — includes infra errors as failures.
     pub accuracy: f64,
     pub avg_score: f64,
     pub avg_latency_ms: f64,
     pub avg_tps: f64,
+}
+
+/// Provenance for one run: lets `rescore` and reports answer "which git
+/// commit / config / dataset produced this number?" instead of relying on
+/// directory names like ``-rescored3``.
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct RunManifest {
+    pub run_id: String,
+    pub started_at: String,
+    pub finished_at: String,
+    #[serde(default)]
+    pub git_commit: Option<String>,
+    #[serde(default)]
+    pub config_fingerprint: Option<String>,
+    #[serde(default)]
+    pub dataset_fingerprint: Option<String>,
+    #[serde(default)]
+    pub dataset_files: usize,
+    #[serde(default)]
+    pub total_cases: usize,
+    #[serde(default)]
+    pub schema_version: u32,
+    #[serde(default)]
+    pub judge_model: Option<String>,
+    #[serde(default)]
+    pub judge_self: bool,
+    #[serde(default)]
+    pub rescored_from: Option<String>,
+    #[serde(default)]
+    pub rescored_at: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -65,9 +171,31 @@ pub struct ModelBenchmarkSummary {
     pub canonical_name: Option<String>,
     pub total_cases: usize,
     pub passed_cases: usize,
-    pub overall_accuracy: f64,         // Micro-Average Accuracy
-    pub overall_score: f64,            // Micro-Average Soft Score
-    pub macro_accuracy: f64,           // Macro-Average (Equal-weight per category)
+    /// Cases where the model call itself failed (HTTP 401/403 quota, 5xx,
+    /// transport/network errors). These are stored in `CaseResult.error` and
+    /// were NOT actually answered by the model, so they must not be reported
+    /// as "wrong answers".
+    #[serde(default)]
+    pub errored_cases: usize,
+    /// `total_cases - errored_cases`: cases the model actually answered.
+    #[serde(default)]
+    pub valid_cases: usize,
+    /// Passed among valid cases / valid_cases. 0.0 when `valid_cases == 0`.
+    #[serde(default)]
+    pub valid_accuracy: f64,
+    /// `valid_cases / total_cases` — how much of the suite was actually
+    /// evaluated (0.0 when `total_cases == 0`).
+    #[serde(default)]
+    pub coverage: f64,
+    /// Micro-Average Accuracy. NOTE: keeps the legacy denominator
+    /// (`total_cases`), i.e. it INCLUDES infra errors as failures — use
+    /// `valid_accuracy` to judge model quality and `coverage` to judge how
+    /// trustworthy this number is.
+    pub overall_accuracy: f64, // Micro-Average Accuracy (includes infra errors as failures)
+    pub overall_score: f64, // Micro-Average Soft Score
+    /// Macro-Average (Equal-weight per category). Also treats infra errors as
+    /// failures for backward compatibility.
+    pub macro_accuracy: f64, // Macro-Average (Equal-weight per category; includes infra errors as failures)
     pub macro_score: f64,              // Macro-Average Soft Score
     pub weighted_composite_index: f64, // Calibrated Difficulty Weighted Index (0-100)
     #[serde(default = "default_elo")]
@@ -87,6 +215,17 @@ pub struct ModelBenchmarkSummary {
     pub total_cost_usd: f64,
     pub category_summaries: HashMap<String, CategorySummary>,
     pub case_results: Vec<CaseResult>,
+    /// Typed infra/transport error counts (timeout, auth, quota, ...).
+    #[serde(default)]
+    pub error_breakdown: HashMap<String, usize>,
+    /// Per-case typed classification, keyed by test case id (persisted so
+    /// downstream tools do not have to re-parse error strings).
+    #[serde(default)]
+    pub case_error_kinds: HashMap<String, ErrorKind>,
+    /// Run provenance (git commit, config hash, dataset size). Older result
+    /// files simply omit it (`serde(default)`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub manifest: Option<RunManifest>,
 }
 
 fn default_elo() -> f64 {
@@ -439,6 +578,10 @@ impl ModelBenchmarkSummary {
                 canonical_name: Some(canonical_name),
                 total_cases: 0,
                 passed_cases: 0,
+                errored_cases: 0,
+                valid_cases: 0,
+                valid_accuracy: 0.0,
+                coverage: 0.0,
                 overall_accuracy: 0.0,
                 overall_score: 0.0,
                 macro_accuracy: 0.0,
@@ -457,10 +600,39 @@ impl ModelBenchmarkSummary {
                 total_cost_usd: 0.0,
                 category_summaries: HashMap::new(),
                 case_results,
+                error_breakdown: HashMap::new(),
+                case_error_kinds: HashMap::new(),
+                manifest: None,
             };
         }
 
         let passed_cases = case_results.iter().filter(|c| c.passed).count();
+        // A case is "errored" (not evaluated) when the model call itself failed
+        // with an infra/transport error; such a case must not be counted as a
+        // wrong answer. Legacy metrics below keep `total_cases` as denominator
+        // for backward compatibility, the valid_* metrics exclude these cases.
+        let errored_cases = case_results.iter().filter(|c| c.error.is_some()).count();
+        let valid_cases = total_cases.saturating_sub(errored_cases);
+        let mut error_breakdown: HashMap<String, usize> = HashMap::new();
+        let mut case_error_kinds: HashMap<String, ErrorKind> = HashMap::new();
+        for case in &case_results {
+            if let Some(kind) = case.error_kind() {
+                *error_breakdown
+                    .entry(kind.as_str().to_string())
+                    .or_insert(0) += 1;
+                case_error_kinds.insert(case.test_case_id.clone(), kind);
+            }
+        }
+        let valid_passed_cases = case_results
+            .iter()
+            .filter(|c| c.passed && c.error.is_none())
+            .count();
+        let valid_accuracy = if valid_cases > 0 {
+            valid_passed_cases as f64 / valid_cases as f64
+        } else {
+            0.0
+        };
+        let coverage = valid_cases as f64 / total_cases as f64;
         let overall_accuracy = passed_cases as f64 / total_cases as f64;
         let overall_score = case_results.iter().map(|c| c.score).sum::<f64>() / total_cases as f64;
 
@@ -510,6 +682,17 @@ impl ModelBenchmarkSummary {
         for (cat_name, list) in cat_map {
             let cat_total = list.len();
             let cat_passed = list.iter().filter(|c| c.passed).count();
+            let cat_errored = list.iter().filter(|c| c.error.is_some()).count();
+            let cat_valid = cat_total.saturating_sub(cat_errored);
+            let cat_valid_passed = list
+                .iter()
+                .filter(|c| c.passed && c.error.is_none())
+                .count();
+            let cat_valid_accuracy = if cat_valid > 0 {
+                cat_valid_passed as f64 / cat_valid as f64
+            } else {
+                0.0
+            };
             let cat_avg_score = list.iter().map(|c| c.score).sum::<f64>() / cat_total as f64;
             let cat_avg_lat =
                 list.iter().map(|c| c.latency_ms as f64).sum::<f64>() / cat_total as f64;
@@ -525,6 +708,9 @@ impl ModelBenchmarkSummary {
                 CategorySummary {
                     total_cases: cat_total,
                     passed_cases: cat_passed,
+                    errored_cases: cat_errored,
+                    valid_cases: cat_valid,
+                    valid_accuracy: cat_valid_accuracy,
                     accuracy: cat_passed as f64 / cat_total as f64,
                     avg_score: cat_avg_score,
                     avg_latency_ms: cat_avg_lat,
@@ -629,6 +815,10 @@ impl ModelBenchmarkSummary {
             canonical_name: Some(canonical_name),
             total_cases,
             passed_cases,
+            errored_cases,
+            valid_cases,
+            valid_accuracy,
+            coverage,
             overall_accuracy,
             overall_score,
             macro_accuracy,
@@ -647,6 +837,9 @@ impl ModelBenchmarkSummary {
             total_cost_usd,
             category_summaries,
             case_results,
+            error_breakdown,
+            case_error_kinds,
+            manifest: None,
         }
     }
 
@@ -716,6 +909,133 @@ mod tests {
         resolve_canonical_and_channel(id, id, None).0
     }
 
+    fn mk_case(id: &str, category: Category, passed: bool, error: Option<&str>) -> CaseResult {
+        CaseResult {
+            test_case_id: id.to_string(),
+            test_case_name: None,
+            category,
+            difficulty: None,
+            passed,
+            score: if passed { 1.0 } else { 0.0 },
+            dimensions: None,
+            reason: match (passed, error) {
+                (true, _) => "ok".to_string(),
+                (false, Some(e)) => format!("infra error: {}", e),
+                (false, None) => "wrong answer".to_string(),
+            },
+            latency_ms: 100,
+            ttft_ms: None,
+            tps: 10.0,
+            prompt_tokens: 10,
+            completion_tokens: 5,
+            cost_usd: 0.0,
+            model_output: String::new(),
+            reasoning_content: None,
+            tool_calls: None,
+            finish_reason: None,
+            trajectory_steps: None,
+            error: error.map(|e| e.to_string()),
+        }
+    }
+
+    #[test]
+    fn valid_metrics_exclude_infra_errors() {
+        // 10 cases: 6 passed, 2 wrong answers, 2 infra errors (not evaluated).
+        let cases = vec![
+            mk_case("foundation_1", Category::Foundation, true, None),
+            mk_case("foundation_2", Category::Foundation, true, None),
+            mk_case("foundation_3", Category::Foundation, true, None),
+            mk_case("foundation_4", Category::Foundation, true, None),
+            mk_case("foundation_5", Category::Foundation, true, None),
+            mk_case("foundation_6", Category::Foundation, true, None),
+            mk_case("foundation_7", Category::Foundation, false, None),
+            mk_case("foundation_8", Category::Foundation, false, None),
+            mk_case(
+                "swe_1",
+                Category::Swe,
+                false,
+                Some("HTTP 401: quota exhausted"),
+            ),
+            mk_case("swe_2", Category::Swe, false, Some("HTTP 403: forbidden")),
+        ];
+        let summary =
+            ModelBenchmarkSummary::compute("mock-pro".to_string(), "mock-pro".to_string(), cases);
+
+        assert_eq!(summary.total_cases, 10);
+        assert_eq!(summary.passed_cases, 6);
+        assert_eq!(summary.errored_cases, 2);
+        assert_eq!(summary.valid_cases, 8);
+        assert!((summary.valid_accuracy - 0.75).abs() < 1e-9);
+        assert!((summary.coverage - 0.8).abs() < 1e-9);
+        // Legacy metric keeps its old (infra-error-as-failure) denominator.
+        assert!((summary.overall_accuracy - 0.6).abs() < 1e-9);
+
+        // Per-category metrics follow the same definition.
+        let foundation = summary.category_summaries.get("foundation").unwrap();
+        assert_eq!(foundation.total_cases, 8);
+        assert_eq!(foundation.passed_cases, 6);
+        assert_eq!(foundation.errored_cases, 0);
+        assert_eq!(foundation.valid_cases, 8);
+        assert!((foundation.valid_accuracy - 0.75).abs() < 1e-9);
+
+        let swe = summary.category_summaries.get("swe").unwrap();
+        assert_eq!(swe.total_cases, 2);
+        assert_eq!(swe.errored_cases, 2);
+        assert_eq!(swe.valid_cases, 0);
+        assert_eq!(swe.valid_accuracy, 0.0);
+        assert_eq!(swe.accuracy, 0.0);
+    }
+
+    #[test]
+    fn empty_case_set_has_zero_valid_metrics() {
+        let summary = ModelBenchmarkSummary::compute(
+            "mock-fast".to_string(),
+            "mock-fast".to_string(),
+            vec![],
+        );
+        assert_eq!(summary.total_cases, 0);
+        assert_eq!(summary.errored_cases, 0);
+        assert_eq!(summary.valid_cases, 0);
+        assert_eq!(summary.valid_accuracy, 0.0);
+        assert_eq!(summary.coverage, 0.0);
+        assert_eq!(summary.overall_accuracy, 0.0);
+    }
+
+    #[test]
+    fn legacy_summary_json_deserializes_with_valid_metric_defaults() {
+        // Persisted reports from before the valid-accuracy fields existed must
+        // still deserialize (serde defaults to 0).
+        let old_json = r#"{
+            "model_id": "m", "model_name": "m",
+            "total_cases": 2, "passed_cases": 1,
+            "overall_accuracy": 0.5, "overall_score": 0.5,
+            "macro_accuracy": 0.5, "macro_score": 0.5,
+            "weighted_composite_index": 50.0,
+            "avg_latency_ms": 100.0, "p95_latency_ms": 100.0,
+            "avg_ttft_ms": null, "avg_tps": 1.0,
+            "total_prompt_tokens": 1, "total_completion_tokens": 1,
+            "total_cost_usd": 0.0,
+            "category_summaries": {
+                "foundation": {
+                    "total_cases": 2, "passed_cases": 1, "accuracy": 0.5,
+                    "avg_score": 0.5, "avg_latency_ms": 100.0, "avg_tps": 1.0
+                }
+            },
+            "case_results": []
+        }"#;
+        let summary: ModelBenchmarkSummary = serde_json::from_str(old_json).unwrap();
+        assert_eq!(summary.errored_cases, 0);
+        assert_eq!(summary.valid_cases, 0);
+        assert_eq!(summary.valid_accuracy, 0.0);
+        assert_eq!(summary.coverage, 0.0);
+        assert!((summary.overall_accuracy - 0.5).abs() < 1e-9);
+
+        let old_cat = summary.category_summaries.get("foundation").unwrap();
+        assert_eq!(old_cat.errored_cases, 0);
+        assert_eq!(old_cat.valid_cases, 0);
+        assert_eq!(old_cat.valid_accuracy, 0.0);
+    }
+
     #[test]
     fn variants_are_not_collapsed_into_flagships() {
         assert_eq!(canon("qwen3.8-27b-fp8"), "Qwen-3.8-27B");
@@ -738,5 +1058,61 @@ mod tests {
     fn channel_does_not_match_spark_as_volcengine() {
         let (_, channel) = resolve_canonical_and_channel("spark-model", "spark-model", None);
         assert_eq!(channel, "官方直连 (Official)");
+    }
+    #[test]
+    fn classifies_infra_error_kinds() {
+        let cases = vec![
+            mk_case(
+                "a",
+                Category::Foundation,
+                false,
+                Some("Evaluation timed out after 120s"),
+            ),
+            mk_case(
+                "b",
+                Category::Foundation,
+                false,
+                Some("OpenAI API error (401 Unauthorized): bad key"),
+            ),
+            mk_case(
+                "c",
+                Category::Foundation,
+                false,
+                Some("HTTP 403: quota exhausted"),
+            ),
+            mk_case(
+                "d",
+                Category::Foundation,
+                false,
+                Some("Sandbox error: bwrap not found"),
+            ),
+            mk_case(
+                "e",
+                Category::Foundation,
+                false,
+                Some("LLM judge returned non-JSON output"),
+            ),
+            mk_case(
+                "f",
+                Category::Foundation,
+                false,
+                Some("Evaluation cancelled by user"),
+            ),
+            mk_case("g", Category::Foundation, false, None),
+        ];
+        let kinds: Vec<_> = cases.iter().map(|c| c.error_kind()).collect();
+        assert_eq!(kinds[0], Some(ErrorKind::Timeout));
+        assert_eq!(kinds[1], Some(ErrorKind::Auth));
+        assert_eq!(kinds[2], Some(ErrorKind::Quota));
+        assert_eq!(kinds[3], Some(ErrorKind::Sandbox));
+        assert_eq!(kinds[4], Some(ErrorKind::JudgeInvalid));
+        assert_eq!(kinds[5], Some(ErrorKind::Cancelled));
+        assert_eq!(kinds[6], None);
+
+        let summary = ModelBenchmarkSummary::compute("m".into(), "M".into(), cases);
+        assert_eq!(summary.error_breakdown.get("timeout"), Some(&1));
+        assert_eq!(summary.error_breakdown.get("auth"), Some(&1));
+        assert_eq!(summary.error_breakdown.get("quota"), Some(&1));
+        assert_eq!(summary.errored_cases, 6);
     }
 }

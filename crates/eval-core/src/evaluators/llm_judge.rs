@@ -120,8 +120,10 @@ impl Evaluator for LlmJudgeEvaluator {
             .and_then(|p| p.as_bool())
             .unwrap_or(score >= 0.7);
         let passed = claimed_passed && score >= 0.7;
+        // Prompt templates historically used "reason"; accept both.
         let reasoning = json_val
             .get("reasoning")
+            .or_else(|| json_val.get("reason"))
             .and_then(|r| r.as_str())
             .unwrap_or("Evaluated by LLM Judge")
             .to_string();

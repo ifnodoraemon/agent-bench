@@ -1132,6 +1132,27 @@ async fn run_live_benchmark_task(
         }
     }
 
+    // Feed the live panel as cases complete (every 50 by orchestrator contract),
+    // instead of only updating after the whole run finishes.
+    let live_for_progress = Arc::clone(&state.live_state);
+    let (progress_tx, mut progress_rx) = tokio::sync::mpsc::unbounded_channel::<(usize, usize)>();
+    tokio::spawn(async move {
+        while let Some((done, passed)) = progress_rx.recv().await {
+            let mut live = live_for_progress.write().await;
+            if live.status == "running" {
+                live.completed_cases = done;
+                live.passed_cases = passed;
+            }
+        }
+    });
+    let progress_sink = Arc::new(
+        move |_model_id: &str, _model_name: &str, cases: &[eval_core::metrics::CaseResult]| {
+            let passed = cases.iter().filter(|c| c.passed).count();
+            let _ = progress_tx.send((cases.len(), passed));
+        },
+    );
+    orchestrator = orchestrator.with_case_progress(progress_sink);
+
     let started = Instant::now();
     let summary_res = orchestrator.run_benchmark(client, &dataset).await;
 
@@ -1391,7 +1412,7 @@ fn scan_runs_meta_blocking(results_dir: &Path, cache: &RunsCache) -> Vec<RunMeta
             .and_then(|n| n.to_str())
             .unwrap_or("")
             .to_string();
-        if !filename.starts_with("eval_results_") {
+        if !filename.starts_with("eval_results_") || filename.contains(".meta.") {
             continue;
         }
         let Ok(meta) = std::fs::metadata(&path) else {
@@ -1410,7 +1431,29 @@ fn scan_runs_meta_blocking(results_dir: &Path, cache: &RunsCache) -> Vec<RunMeta
             }
         }
 
-        let (models, total_cases) = quick_inspect_json(&path);
+        let meta_path = path.with_extension("meta.json");
+        let (models, total_cases) = match std::fs::read(&meta_path)
+            .ok()
+            .and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok())
+        {
+            Some(meta) => {
+                let models = meta
+                    .get("models")
+                    .and_then(|v| v.as_array())
+                    .map(|a| {
+                        a.iter()
+                            .filter_map(|m| m.as_str().map(str::to_string))
+                            .collect::<Vec<_>>()
+                    })
+                    .unwrap_or_default();
+                let total = meta
+                    .get("total_cases")
+                    .and_then(|v| v.as_u64())
+                    .unwrap_or(0) as usize;
+                (models, total)
+            }
+            None => quick_inspect_json(&path),
+        };
         let run_meta = RunMeta {
             timestamp: format_timestamp_from_filename(&filename),
             filename: filename.clone(),

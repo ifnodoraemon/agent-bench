@@ -132,6 +132,7 @@ pub async fn execute_rescore(
     result_file: String,
     dataset_paths: Vec<String>,
     output_dir: Option<String>,
+    force: bool,
 ) -> Result<()> {
     let raw = fs::read_to_string(&result_file)
         .with_context(|| format!("failed to read result file: {result_file}"))?;
@@ -141,6 +142,39 @@ pub async fn execute_rescore(
         bail!("result file contains no model summaries");
     }
     let cases = load_cases(&dataset_paths)?;
+    let current_fingerprint = dataset_fingerprint(&dataset_paths);
+    // A result file is only rescorable against the dataset it was produced
+    // from. New runs carry a content fingerprint; old ones are allowed with a
+    // warning.
+    for summary in &summaries {
+        if let Some(manifest) = &summary.manifest {
+            if manifest.total_cases != 0 && manifest.total_cases != cases.len() && !force {
+                bail!(
+                    "dataset size mismatch: result manifest says {} cases, loaded {}; \
+                     pass --force to rescore anyway",
+                    manifest.total_cases,
+                    cases.len()
+                );
+            }
+            if let (Some(expected), Some(actual)) =
+                (&manifest.dataset_fingerprint, &current_fingerprint)
+            {
+                if expected != actual && !force {
+                    bail!(
+                        "dataset content fingerprint mismatch ({} vs {}); the dataset was \
+                         regenerated. Pass --force to rescore anyway.",
+                        &expected[..expected.len().min(8)],
+                        &actual[..actual.len().min(8)]
+                    );
+                }
+            }
+        } else {
+            eprintln!(
+                "⚠️  {} has no run manifest (legacy result); cannot verify dataset fingerprint",
+                summary.model_name
+            );
+        }
+    }
 
     let mut rescored = 0usize;
     let mut skipped = 0usize;
@@ -152,6 +186,7 @@ pub async fn execute_rescore(
         let old_channel = summary.channel.clone();
         let old_canonical = summary.canonical_name.clone();
         let old_elo = summary.elo_rating;
+        let old_manifest = summary.manifest.clone();
         let mut updated_cases = summary.case_results.clone();
         for case in &mut updated_cases {
             let Some(test_case) = cases.get(&case.test_case_id) else {
@@ -189,6 +224,11 @@ pub async fn execute_rescore(
         summary.channel = old_channel;
         summary.canonical_name = old_canonical;
         summary.elo_rating = old_elo;
+        summary.manifest = old_manifest.map(|mut m| {
+            m.rescored_from = Some(result_file.clone());
+            m.rescored_at = Some(Local::now().to_rfc3339());
+            m
+        });
     }
 
     let out = output_dir.unwrap_or_else(|| "results/rescored".to_string());
@@ -208,6 +248,32 @@ pub async fn execute_rescore(
     println!("📄 Saved Markdown: {}", md_path.display());
     println!("🌐 Saved HTML: {}", html_path.display());
     Ok(())
+}
+
+/// Content fingerprint over the dataset JSONL files (path + bytes). Must match
+/// `attach_manifest` in `run.rs`; duplicated here to keep the CLI modules
+/// independent.
+fn dataset_fingerprint(paths: &[String]) -> Option<String> {
+    use std::hash::{Hash, Hasher};
+    let target_paths = if paths.is_empty() {
+        vec!["datasets".to_string()]
+    } else {
+        paths.to_vec()
+    };
+    let mut files = Vec::new();
+    for path in target_paths {
+        let _ = collect_jsonl_files(Path::new(&path), &mut files);
+    }
+    files.sort();
+    if files.is_empty() {
+        return None;
+    }
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    for file in files {
+        file.to_string_lossy().hash(&mut hasher);
+        fs::read(&file).unwrap_or_default().hash(&mut hasher);
+    }
+    Some(format!("{:016x}", hasher.finish()))
 }
 
 #[cfg(test)]
@@ -329,5 +395,22 @@ mod tests {
         rescore_case(&mut old, &tc).await.unwrap();
         assert!(old.passed);
         assert!(old.reason.contains("Token F1"));
+    }
+
+    #[test]
+    fn fingerprint_is_stable_and_content_sensitive() {
+        let dir = std::env::temp_dir().join(format!("ab-fp-test-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("a.jsonl");
+        fs::write(&file, "{\"id\":\"1\"}\n").unwrap();
+        let paths = vec![dir.to_string_lossy().to_string()];
+        let first = dataset_fingerprint(&paths).expect("fingerprint");
+        let second = dataset_fingerprint(&paths).expect("fingerprint");
+        assert_eq!(first, second);
+        fs::write(&file, "{\"id\":\"2\"}\n").unwrap();
+        let changed = dataset_fingerprint(&paths).expect("fingerprint");
+        assert_ne!(first, changed);
+        let _ = fs::remove_dir_all(&dir);
     }
 }

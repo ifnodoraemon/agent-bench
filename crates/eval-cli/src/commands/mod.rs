@@ -1,3 +1,4 @@
+pub mod analyze;
 pub mod compare;
 pub mod dashboard;
 pub mod init;

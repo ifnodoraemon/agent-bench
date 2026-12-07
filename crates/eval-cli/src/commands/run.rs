@@ -3,11 +3,12 @@ use anyhow::{Context, Result};
 use chrono::Local;
 use eval_core::dataset::{Dataset, DatasetLoader};
 use eval_core::metrics::ModelBenchmarkSummary;
-use eval_core::model::create_client;
+use eval_core::model::{create_client, ApiProtocol};
 use eval_core::reporter::{HtmlReporter, MarkdownReporter, TerminalReporter};
 use eval_suites::BenchmarkOrchestrator;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 fn collect_jsonl_files(path: &Path, files: &mut Vec<PathBuf>) -> Result<()> {
     if path.is_file() {
@@ -47,6 +48,7 @@ pub async fn execute_run(
     allow_mock: bool,
 ) -> Result<()> {
     // 1. Load config file if available, or use defaults
+    let config_path_for_manifest = config_path.clone();
     let config = if let Some(path) = config_path {
         ConfigFile::load_from_file(path)?
     } else if Path::new("eval_config.toml").exists() {
@@ -203,18 +205,33 @@ pub async fn execute_run(
         println!(
             "ℹ️ --mock: using built-in Mock models. These results are not real model measurements."
         );
-        let mut mock1 = eval_core::model::ModelConfig::new("mock-pro", "mock", "Mock-Pro-v1");
+        // NOTE: the second argument of ModelConfig::new is the *provider*
+        // label, not the protocol. Without an explicit ApiProtocol::Mock the
+        // client factory would build a real OpenAI client and `--mock` would
+        // make live HTTPS calls (pre-existing bug, fixed 2026-11-17).
+        let mut mock1 = eval_core::model::ModelConfig::new("mock-pro", "mock", "Mock-Pro-v1")
+            .with_protocol(ApiProtocol::Mock);
         mock1.price_per_input_million = Some(0.5);
         mock1.price_per_output_million = Some(1.5);
 
-        let mut mock2 = eval_core::model::ModelConfig::new("mock-fast", "mock", "Mock-Fast-v1");
+        let mut mock2 = eval_core::model::ModelConfig::new("mock-fast", "mock", "Mock-Fast-v1")
+            .with_protocol(ApiProtocol::Mock);
         mock2.price_per_input_million = Some(0.1);
         mock2.price_per_output_million = Some(0.2);
 
         let c1 = eval_core::model::create_client(mock1)?;
         let c2 = eval_core::model::create_client(mock2)?;
 
-        let orchestrator = BenchmarkOrchestrator::new(concurrency);
+        let orchestrator = install_checkpoint(
+            BenchmarkOrchestrator::new(concurrency)
+                .with_case_timeout_scale(config.benchmark.case_timeout_scale)
+                .with_case_timeout_limits(
+                    config.benchmark.case_timeout_max_s,
+                    config.benchmark.case_timeout_retries,
+                ),
+            &output_dir,
+        );
+        install_ctrl_c(&orchestrator);
         let outcomes = orchestrator
             .run_all_models_parallel(vec![c1, c2], &combined_dataset)
             .await?;
@@ -222,7 +239,9 @@ pub async fn execute_run(
         if summaries.is_empty() {
             anyhow::bail!("All mock model evaluations failed.");
         }
-        let summaries = merge_resume_summaries(summaries, &resume_original);
+        let mut summaries = merge_resume_summaries(summaries, &resume_original);
+        ModelBenchmarkSummary::compute_head_to_head_elo(&mut summaries);
+        attach_manifest(&mut summaries, config_path_for_manifest.as_deref());
         save_and_display_results(&summaries, &output_dir, &config.benchmark)?;
         if !failures.is_empty() {
             anyhow::bail!(
@@ -241,10 +260,17 @@ pub async fn execute_run(
         None
     };
 
-    let mut orchestrator = BenchmarkOrchestrator::new(concurrency);
+    let mut orchestrator = BenchmarkOrchestrator::new(concurrency)
+        .with_case_timeout_scale(config.benchmark.case_timeout_scale)
+        .with_case_timeout_limits(
+            config.benchmark.case_timeout_max_s,
+            config.benchmark.case_timeout_retries,
+        );
     if let Some(judge) = judge_client {
         orchestrator = orchestrator.with_judge(judge);
     }
+    orchestrator = install_checkpoint(orchestrator, &output_dir);
+    install_ctrl_c(&orchestrator);
 
     let mut clients = Vec::new();
     for profile in &model_profiles {
@@ -270,7 +296,12 @@ pub async fn execute_run(
     if summaries.is_empty() {
         anyhow::bail!("All model evaluations failed.");
     }
-    let summaries = merge_resume_summaries(summaries, &resume_original);
+    let mut summaries = merge_resume_summaries(summaries, &resume_original);
+    // Merging rebuilds summaries via `compute()`, which resets Elo to 1200;
+    // recompute head-to-head over the merged set so resumed runs keep a real
+    // relative rating.
+    ModelBenchmarkSummary::compute_head_to_head_elo(&mut summaries);
+    attach_manifest(&mut summaries, config_path_for_manifest.as_deref());
 
     // Persist successful models first; then report the failed models with a
     // non-zero exit so CI cannot mistake a partial matrix for a complete one.
@@ -283,6 +314,59 @@ pub async fn execute_run(
         );
     }
     Ok(())
+}
+
+/// Graceful Ctrl-C: cancel the run so completed cases are still persisted.
+/// Cancelled cases carry an `error`, so `--resume-failed` can rerun them.
+/// Persist a resumable partial summary every 50 completed cases. The file is
+/// written atomically and can be passed to `--resume-failed` after a crash.
+fn install_checkpoint(
+    orchestrator: BenchmarkOrchestrator,
+    output_dir: &str,
+) -> BenchmarkOrchestrator {
+    let dir = output_dir.to_string();
+    let sink = Arc::new(
+        move |model_id: &str, model_name: &str, cases: &[eval_core::metrics::CaseResult]| {
+            let summary = ModelBenchmarkSummary::compute(
+                model_id.to_string(),
+                model_name.to_string(),
+                cases.to_vec(),
+            );
+            let pdir = Path::new(&dir).join("partial");
+            let _ = fs::create_dir_all(&pdir);
+            let safe: String = model_id
+                .chars()
+                .map(|c| {
+                    if c.is_alphanumeric() || c == '-' || c == '_' {
+                        c
+                    } else {
+                        '_'
+                    }
+                })
+                .collect();
+            let path = pdir.join(format!("eval_results_partial_{safe}.json"));
+            let tmp = pdir.join(format!(".{safe}.tmp"));
+            if let Ok(json) = serde_json::to_string_pretty(&vec![summary]) {
+                if fs::write(&tmp, json).is_ok() {
+                    let _ = fs::rename(&tmp, &path);
+                }
+            }
+        },
+    );
+    orchestrator.with_case_progress(sink)
+}
+
+fn install_ctrl_c(orchestrator: &BenchmarkOrchestrator) {
+    let control = orchestrator.control();
+    tokio::spawn(async move {
+        if tokio::signal::ctrl_c().await.is_ok() {
+            eprintln!(
+                "\n⚠️  Ctrl-C: cancelling run. Completed cases will be saved; \
+                 cancelled cases can be retried with --resume-failed."
+            );
+            control.cancel();
+        }
+    });
 }
 
 fn split_outcomes(
@@ -341,6 +425,110 @@ fn merge_resume_summaries(
     new_summaries
 }
 
+/// Attach provenance (git commit, config hash, dataset size) to every summary.
+/// `rescore` and reports can then point at the exact run instead of trusting
+/// directory names.
+fn attach_manifest(summaries: &mut [ModelBenchmarkSummary], config_path: Option<&str>) {
+    use std::hash::{Hash, Hasher};
+    let now = chrono::Local::now();
+    let git_commit = std::process::Command::new("git")
+        .args(["rev-parse", "--short", "HEAD"])
+        .output()
+        .ok()
+        .filter(|o| o.status.success())
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string());
+    let config_fingerprint = config_path.filter(|p| Path::new(p).exists()).map(|p| {
+        let mut hasher = std::collections::hash_map::DefaultHasher::new();
+        fs::read(p).unwrap_or_default().hash(&mut hasher);
+        format!("{:016x}", hasher.finish())
+    });
+    let dataset_files = collect_jsonl_count(Path::new("datasets"));
+    let dataset_fingerprint = dataset_fingerprint(&["datasets".to_string()]);
+    let total_cases = summaries.iter().map(|s| s.total_cases).max().unwrap_or(0);
+    let (judge_model, judge_self) = config_path
+        .and_then(|p| crate::config::ConfigFile::load_from_file(p).ok())
+        .map(|cfg| {
+            let judge = cfg.judge.as_ref();
+            let judge_model = judge.map(|j| j.model_name.clone());
+            let judge_self = judge
+                .map(|j| {
+                    cfg.models.iter().any(|m| {
+                        m.model_name == j.model_name
+                            && m.base_url == j.base_url
+                            && m.base_url.is_some()
+                    })
+                })
+                .unwrap_or(false);
+            (judge_model, judge_self)
+        })
+        .unwrap_or((None, false));
+    let manifest = eval_core::metrics::RunManifest {
+        run_id: format!("{}-{}", now.format("%Y%m%d_%H%M%S"), std::process::id()),
+        started_at: now.to_rfc3339(),
+        finished_at: now.to_rfc3339(),
+        git_commit,
+        config_fingerprint,
+        dataset_fingerprint,
+        dataset_files,
+        total_cases,
+        schema_version: 1,
+        judge_model,
+        judge_self,
+        rescored_from: None,
+        rescored_at: None,
+    };
+    for summary in summaries {
+        summary.manifest = Some(manifest.clone());
+    }
+}
+
+/// Cheap content fingerprint over the dataset JSONL files (path + bytes).
+/// Detects dataset regeneration/replacement even when the case count matches.
+fn dataset_fingerprint(paths: &[String]) -> Option<String> {
+    use std::hash::{Hash, Hasher};
+    let mut files = Vec::new();
+    for path in paths {
+        collect_jsonl_paths(Path::new(path), &mut files);
+    }
+    files.sort();
+    if files.is_empty() {
+        return None;
+    }
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    for file in files {
+        file.to_string_lossy().hash(&mut hasher);
+        fs::read(&file).unwrap_or_default().hash(&mut hasher);
+    }
+    Some(format!("{:016x}", hasher.finish()))
+}
+
+fn collect_jsonl_paths(path: &Path, out: &mut Vec<std::path::PathBuf>) {
+    if path.is_file() {
+        if path.extension().and_then(|s| s.to_str()) == Some("jsonl") {
+            out.push(path.to_path_buf());
+        }
+    } else if let Ok(entries) = fs::read_dir(path) {
+        for entry in entries.flatten() {
+            collect_jsonl_paths(&entry.path(), out);
+        }
+    }
+}
+
+fn collect_jsonl_count(path: &Path) -> usize {
+    let mut count = 0;
+    if let Ok(entries) = fs::read_dir(path) {
+        for entry in entries.flatten() {
+            let p = entry.path();
+            if p.is_dir() {
+                count += collect_jsonl_count(&p);
+            } else if p.extension().and_then(|s| s.to_str()) == Some("jsonl") {
+                count += 1;
+            }
+        }
+    }
+    count
+}
+
 fn save_and_display_results(
     summaries: &[ModelBenchmarkSummary],
     output_dir: &str,
@@ -349,6 +537,15 @@ fn save_and_display_results(
     // 1. Terminal Table
     let table_str = TerminalReporter::render_summary(summaries);
     println!("{table_str}");
+    if summaries
+        .iter()
+        .any(|s| s.manifest.as_ref().is_some_and(|m| m.judge_self))
+    {
+        println!(
+            "⚠️  self-judge detected: the judge model equals the evaluated model; \
+             llm_judge metrics (MATH-500/HarmBench etc.) are self-graded and optimistic."
+        );
+    }
 
     // 2. Ensure output directory exists
     fs::create_dir_all(output_dir)?;
@@ -359,6 +556,17 @@ fn save_and_display_results(
         let json_path = PathBuf::from(output_dir).join(format!("eval_results_{timestamp}.json"));
         let json_str = serde_json::to_string_pretty(summaries)?;
         fs::write(&json_path, json_str)?;
+        // Sidecar metadata lets the dashboard list runs without parsing the
+        // (potentially 10+ MB) full result file.
+        let meta_path =
+            PathBuf::from(output_dir).join(format!("eval_results_{timestamp}.meta.json"));
+        let meta = serde_json::json!({
+            "models": summaries.iter().map(|s| s.model_name.clone()).collect::<Vec<_>>(),
+            "total_cases": summaries.iter().map(|s| s.total_cases).max().unwrap_or(0),
+            "timestamp": timestamp,
+            "size_bytes": fs::metadata(&json_path).map(|m| m.len()).unwrap_or(0),
+        });
+        fs::write(&meta_path, serde_json::to_string(&meta)?)?;
         println!("💾 Saved raw JSON results to: {}", json_path.display());
     }
 
@@ -373,7 +581,8 @@ fn save_and_display_results(
     // 5. Save HTML
     if bench_config.save_html {
         let html_path = PathBuf::from(output_dir).join(format!("eval_dashboard_{timestamp}.html"));
-        let html_str = HtmlReporter::generate_html(summaries);
+        let html_str =
+            HtmlReporter::generate_html_with_limit(summaries, bench_config.max_output_chars);
         fs::write(&html_path, html_str)?;
         println!("🌐 Saved HTML dashboard to: {}", html_path.display());
     }

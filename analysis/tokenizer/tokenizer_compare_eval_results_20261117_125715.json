@@ -1,0 +1,997 @@
+{
+  "official_tokenizer": {
+    "repo": "moonshotai/Kimi-K3",
+    "revision": "f831ab66814297da540d832a5235f8e904f29d06",
+    "files": [
+      "tiktoken.model",
+      "tokenizer_config.json",
+      "encoding_k3.py",
+      "tokenization_kimi.py"
+    ],
+    "source": "https://huggingface.co/moonshotai/Kimi-K3",
+    "chat_template_source": "encoding_k3.py (XTML), thinking_effort internal system message"
+  },
+  "method": {
+    "hypotheses": {
+      "official_bare_effort_max": "official XTML template + default thinking_effort=max, no relay system prompt",
+      "official_bare_no_effort": "official XTML template, no thinking_effort message, no relay system prompt",
+      "relay_wrapper_plus_effort_max": "assumes a relay-injected system prompt 'You are an AI assistant accessed via an API' + effort=max",
+      "relay_wrapper_no_effort": "assumes the relay wrapper but no thinking_effort message"
+    },
+    "note": "expected tokens = official K3 tokenizer + XTML chat template; delta = upstream-reported usage.prompt_tokens - expected; best_hypothesis = the template variant that explains the counts"
+  },
+  "target": {
+    "results_file": "results/kimi-k3-full/eval_results_20261117_125715.json",
+    "model": "kimi-k3",
+    "cases_compared": 826,
+    "skipped": {
+      "with_tools": 100,
+      "judge_usage_in_case_tokens": 400,
+      "errored": 188,
+      "missing_case": 0
+    },
+    "best_hypothesis": "official_bare_effort_max",
+    "hypotheses": {
+      "official_bare_effort_max": {
+        "relay_system": false,
+        "thinking_effort": "max",
+        "delta": {
+          "n": 826,
+          "median": -3.0,
+          "mean": 29.83,
+          "stdev": 448.73,
+          "min": -382,
+          "max": 8339,
+          "p95_abs": 72,
+          "within_2": 0.0,
+          "within_5": 82.81,
+          "within_10": 83.05
+        },
+        "per_source_median_delta": {
+          "THUDM/LongBench": -3.0,
+          "TIGER-Lab/MMLU-Pro": -3.0,
+          "cais/mmlu": -3.0,
+          "google-research-datasets/mbpp": -3.0,
+          "google/IFEval": -3.0,
+          "openai/gsm8k": -3.0,
+          "openai_humaneval": -3.0,
+          "truthfulqa/truthful_qa": -69.5
+        },
+        "examples": [
+          {
+            "id": "mmlu_clinical_knowledge_001",
+            "source": "cais/mmlu",
+            "recorded_prompt_tokens": 179,
+            "expected_prompt_tokens": 182,
+            "delta": -3,
+            "relay_system": false,
+            "thinking_effort": "max"
+          },
+          {
+            "id": "mmlu_clinical_knowledge_002",
+            "source": "cais/mmlu",
+            "recorded_prompt_tokens": 100,
+            "expected_prompt_tokens": 161,
+            "delta": -61,
+            "relay_system": false,
+            "thinking_effort": "max"
+          },
+          {
+            "id": "mmlu_clinical_knowledge_003",
+            "source": "cais/mmlu",
+            "recorded_prompt_tokens": 153,
+            "expected_prompt_tokens": 156,
+            "delta": -3,
+            "relay_system": false,
+            "thinking_effort": "max"
+          },
+          {
+            "id": "mmlu_clinical_knowledge_004",
+            "source": "cais/mmlu",
+            "recorded_prompt_tokens": 166,
+            "expected_prompt_tokens": 169,
+            "delta": -3,
+            "relay_system": false,
+            "thinking_effort": "max"
+          },
+          {
+            "id": "mmlu_clinical_knowledge_005",
+            "source": "cais/mmlu",
+            "recorded_prompt_tokens": 159,
+            "expected_prompt_tokens": 162,
+            "delta": -3,
+            "relay_system": false,
+            "thinking_effort": "max"
+          },
+          {
+            "id": "mmlu_clinical_knowledge_006",
+            "source": "cais/mmlu",
+            "recorded_prompt_tokens": 182,
+            "expected_prompt_tokens": 185,
+            "delta": -3,
+            "relay_system": false,
+            "thinking_effort": "max"
+          },
+          {
+            "id": "mmlu_clinical_knowledge_007",
+            "source": "cais/mmlu",
+            "recorded_prompt_tokens": 143,
+            "expected_prompt_tokens": 146,
+            "delta": -3,
+            "relay_system": false,
+            "thinking_effort": "max"
+          },
+          {
+            "id": "mmlu_clinical_knowledge_008",
+            "source": "cais/mmlu",
+            "recorded_prompt_tokens": 159,
+            "expected_prompt_tokens": 162,
+            "delta": -3,
+            "relay_system": false,
+            "thinking_effort": "max"
+          },
+          {
+            "id": "mmlu_clinical_knowledge_009",
+            "source": "cais/mmlu",
+            "recorded_prompt_tokens": 179,
+            "expected_prompt_tokens": 182,
+            "delta": -3,
+            "relay_system": false,
+            "thinking_effort": "max"
+          },
+          {
+            "id": "mmlu_clinical_knowledge_010",
+            "source": "cais/mmlu",
+            "recorded_prompt_tokens": 140,
+            "expected_prompt_tokens": 143,
+            "delta": -3,
+            "relay_system": false,
+            "thinking_effort": "max"
+          }
+        ]
+      },
+      "official_bare_no_effort": {
+        "relay_system": false,
+        "thinking_effort": null,
+        "delta": {
+          "n": 826,
+          "median": 64.0,
+          "mean": 96.83,
+          "stdev": 448.73,
+          "min": -315,
+          "max": 8406,
+          "p95_abs": 64,
+          "within_2": 3.39,
+          "within_5": 6.3,
+          "within_10": 9.69
+        },
+        "per_source_median_delta": {
+          "THUDM/LongBench": 64.0,
+          "TIGER-Lab/MMLU-Pro": 64.0,
+          "cais/mmlu": 64.0,
+          "google-research-datasets/mbpp": 64.0,
+          "google/IFEval": 64.0,
+          "openai/gsm8k": 64.0,
+          "openai_humaneval": 64.0,
+          "truthfulqa/truthful_qa": -2.5
+        },
+        "examples": [
+          {
+            "id": "mmlu_clinical_knowledge_001",
+            "source": "cais/mmlu",
+            "recorded_prompt_tokens": 179,
+            "expected_prompt_tokens": 115,
+            "delta": 64,
+            "relay_system": false,
+            "thinking_effort": null
+          },
+          {
+            "id": "mmlu_clinical_knowledge_002",
+            "source": "cais/mmlu",
+            "recorded_prompt_tokens": 100,
+            "expected_prompt_tokens": 94,
+            "delta": 6,
+            "relay_system": false,
+            "thinking_effort": null
+          },
+          {
+            "id": "mmlu_clinical_knowledge_003",
+            "source": "cais/mmlu",
+            "recorded_prompt_tokens": 153,
+            "expected_prompt_tokens": 89,
+            "delta": 64,
+            "relay_system": false,
+            "thinking_effort": null
+          },
+          {
+            "id": "mmlu_clinical_knowledge_004",
+            "source": "cais/mmlu",
+            "recorded_prompt_tokens": 166,
+            "expected_prompt_tokens": 102,
+            "delta": 64,
+            "relay_system": false,
+            "thinking_effort": null
+          },
+          {
+            "id": "mmlu_clinical_knowledge_005",
+            "source": "cais/mmlu",
+            "recorded_prompt_tokens": 159,
+            "expected_prompt_tokens": 95,
+            "delta": 64,
+            "relay_system": false,
+            "thinking_effort": null
+          },
+          {
+            "id": "mmlu_clinical_knowledge_006",
+            "source": "cais/mmlu",
+            "recorded_prompt_tokens": 182,
+            "expected_prompt_tokens": 118,
+            "delta": 64,
+            "relay_system": false,
+            "thinking_effort": null
+          },
+          {
+            "id": "mmlu_clinical_knowledge_007",
+            "source": "cais/mmlu",
+            "recorded_prompt_tokens": 143,
+            "expected_prompt_tokens": 79,
+            "delta": 64,
+            "relay_system": false,
+            "thinking_effort": null
+          },
+          {
+            "id": "mmlu_clinical_knowledge_008",
+            "source": "cais/mmlu",
+            "recorded_prompt_tokens": 159,
+            "expected_prompt_tokens": 95,
+            "delta": 64,
+            "relay_system": false,
+            "thinking_effort": null
+          },
+          {
+            "id": "mmlu_clinical_knowledge_009",
+            "source": "cais/mmlu",
+            "recorded_prompt_tokens": 179,
+            "expected_prompt_tokens": 115,
+            "delta": 64,
+            "relay_system": false,
+            "thinking_effort": null
+          },
+          {
+            "id": "mmlu_clinical_knowledge_010",
+            "source": "cais/mmlu",
+            "recorded_prompt_tokens": 140,
+            "expected_prompt_tokens": 76,
+            "delta": 64,
+            "relay_system": false,
+            "thinking_effort": null
+          }
+        ]
+      },
+      "relay_wrapper_plus_effort_max": {
+        "relay_system": true,
+        "thinking_effort": "max",
+        "delta": {
+          "n": 826,
+          "median": -23.0,
+          "mean": 9.83,
+          "stdev": 448.73,
+          "min": -402,
+          "max": 8319,
+          "p95_abs": 92,
+          "within_2": 0.0,
+          "within_5": 0.0,
+          "within_10": 0.0
+        },
+        "per_source_median_delta": {
+          "THUDM/LongBench": -23.0,
+          "TIGER-Lab/MMLU-Pro": -23.0,
+          "cais/mmlu": -23.0,
+          "google-research-datasets/mbpp": -23.0,
+          "google/IFEval": -23.0,
+          "openai/gsm8k": -23.0,
+          "openai_humaneval": -23.0,
+          "truthfulqa/truthful_qa": -89.5
+        },
+        "examples": [
+          {
+            "id": "mmlu_clinical_knowledge_001",
+            "source": "cais/mmlu",
+            "recorded_prompt_tokens": 179,
+            "expected_prompt_tokens": 202,
+            "delta": -23,
+            "relay_system": true,
+            "thinking_effort": "max"
+          },
+          {
+            "id": "mmlu_clinical_knowledge_002",
+            "source": "cais/mmlu",
+            "recorded_prompt_tokens": 100,
+            "expected_prompt_tokens": 181,
+            "delta": -81,
+            "relay_system": true,
+            "thinking_effort": "max"
+          },
+          {
+            "id": "mmlu_clinical_knowledge_003",
+            "source": "cais/mmlu",
+            "recorded_prompt_tokens": 153,
+            "expected_prompt_tokens": 176,
+            "delta": -23,
+            "relay_system": true,
+            "thinking_effort": "max"
+          },
+          {
+            "id": "mmlu_clinical_knowledge_004",
+            "source": "cais/mmlu",
+            "recorded_prompt_tokens": 166,
+            "expected_prompt_tokens": 189,
+            "delta": -23,
+            "relay_system": true,
+            "thinking_effort": "max"
+          },
+          {
+            "id": "mmlu_clinical_knowledge_005",
+            "source": "cais/mmlu",
+            "recorded_prompt_tokens": 159,
+            "expected_prompt_tokens": 182,
+            "delta": -23,
+            "relay_system": true,
+            "thinking_effort": "max"
+          },
+          {
+            "id": "mmlu_clinical_knowledge_006",
+            "source": "cais/mmlu",
+            "recorded_prompt_tokens": 182,
+            "expected_prompt_tokens": 205,
+            "delta": -23,
+            "relay_system": true,
+            "thinking_effort": "max"
+          },
+          {
+            "id": "mmlu_clinical_knowledge_007",
+            "source": "cais/mmlu",
+            "recorded_prompt_tokens": 143,
+            "expected_prompt_tokens": 166,
+            "delta": -23,
+            "relay_system": true,
+            "thinking_effort": "max"
+          },
+          {
+            "id": "mmlu_clinical_knowledge_008",
+            "source": "cais/mmlu",
+            "recorded_prompt_tokens": 159,
+            "expected_prompt_tokens": 182,
+            "delta": -23,
+            "relay_system": true,
+            "thinking_effort": "max"
+          },
+          {
+            "id": "mmlu_clinical_knowledge_009",
+            "source": "cais/mmlu",
+            "recorded_prompt_tokens": 179,
+            "expected_prompt_tokens": 202,
+            "delta": -23,
+            "relay_system": true,
+            "thinking_effort": "max"
+          },
+          {
+            "id": "mmlu_clinical_knowledge_010",
+            "source": "cais/mmlu",
+            "recorded_prompt_tokens": 140,
+            "expected_prompt_tokens": 163,
+            "delta": -23,
+            "relay_system": true,
+            "thinking_effort": "max"
+          }
+        ]
+      },
+      "relay_wrapper_no_effort": {
+        "relay_system": true,
+        "thinking_effort": null,
+        "delta": {
+          "n": 826,
+          "median": 44.0,
+          "mean": 76.83,
+          "stdev": 448.73,
+          "min": -335,
+          "max": 8386,
+          "p95_abs": 44,
+          "within_2": 0.36,
+          "within_5": 0.97,
+          "within_10": 2.18
+        },
+        "per_source_median_delta": {
+          "THUDM/LongBench": 44.0,
+          "TIGER-Lab/MMLU-Pro": 44.0,
+          "cais/mmlu": 44.0,
+          "google-research-datasets/mbpp": 44.0,
+          "google/IFEval": 44.0,
+          "openai/gsm8k": 44.0,
+          "openai_humaneval": 44.0,
+          "truthfulqa/truthful_qa": -22.5
+        },
+        "examples": [
+          {
+            "id": "mmlu_clinical_knowledge_001",
+            "source": "cais/mmlu",
+            "recorded_prompt_tokens": 179,
+            "expected_prompt_tokens": 135,
+            "delta": 44,
+            "relay_system": true,
+            "thinking_effort": null
+          },
+          {
+            "id": "mmlu_clinical_knowledge_002",
+            "source": "cais/mmlu",
+            "recorded_prompt_tokens": 100,
+            "expected_prompt_tokens": 114,
+            "delta": -14,
+            "relay_system": true,
+            "thinking_effort": null
+          },
+          {
+            "id": "mmlu_clinical_knowledge_003",
+            "source": "cais/mmlu",
+            "recorded_prompt_tokens": 153,
+            "expected_prompt_tokens": 109,
+            "delta": 44,
+            "relay_system": true,
+            "thinking_effort": null
+          },
+          {
+            "id": "mmlu_clinical_knowledge_004",
+            "source": "cais/mmlu",
+            "recorded_prompt_tokens": 166,
+            "expected_prompt_tokens": 122,
+            "delta": 44,
+            "relay_system": true,
+            "thinking_effort": null
+          },
+          {
+            "id": "mmlu_clinical_knowledge_005",
+            "source": "cais/mmlu",
+            "recorded_prompt_tokens": 159,
+            "expected_prompt_tokens": 115,
+            "delta": 44,
+            "relay_system": true,
+            "thinking_effort": null
+          },
+          {
+            "id": "mmlu_clinical_knowledge_006",
+            "source": "cais/mmlu",
+            "recorded_prompt_tokens": 182,
+            "expected_prompt_tokens": 138,
+            "delta": 44,
+            "relay_system": true,
+            "thinking_effort": null
+          },
+          {
+            "id": "mmlu_clinical_knowledge_007",
+            "source": "cais/mmlu",
+            "recorded_prompt_tokens": 143,
+            "expected_prompt_tokens": 99,
+            "delta": 44,
+            "relay_system": true,
+            "thinking_effort": null
+          },
+          {
+            "id": "mmlu_clinical_knowledge_008",
+            "source": "cais/mmlu",
+            "recorded_prompt_tokens": 159,
+            "expected_prompt_tokens": 115,
+            "delta": 44,
+            "relay_system": true,
+            "thinking_effort": null
+          },
+          {
+            "id": "mmlu_clinical_knowledge_009",
+            "source": "cais/mmlu",
+            "recorded_prompt_tokens": 179,
+            "expected_prompt_tokens": 135,
+            "delta": 44,
+            "relay_system": true,
+            "thinking_effort": null
+          },
+          {
+            "id": "mmlu_clinical_knowledge_010",
+            "source": "cais/mmlu",
+            "recorded_prompt_tokens": 140,
+            "expected_prompt_tokens": 96,
+            "delta": 44,
+            "relay_system": true,
+            "thinking_effort": null
+          }
+        ]
+      }
+    },
+    "verdict": "partial_match_check_template_variant (official_bare_effort_max; 82.81% within +/-5)"
+  },
+  "control": {
+    "results_file": "results/dsv4.1-full/eval_results_20261021_174621.json",
+    "model": "deepseek-v4.1-flash",
+    "cases_compared": 1012,
+    "skipped": {
+      "with_tools": 100,
+      "judge_usage_in_case_tokens": 400,
+      "errored": 2,
+      "missing_case": 0
+    },
+    "best_hypothesis": "official_bare_no_effort",
+    "hypotheses": {
+      "official_bare_effort_max": {
+        "relay_system": false,
+        "thinking_effort": "max",
+        "delta": {
+          "n": 1012,
+          "median": -58.0,
+          "mean": -57.57,
+          "stdev": 86.95,
+          "min": -455,
+          "max": 1796,
+          "p95_abs": 70,
+          "within_2": 0.0,
+          "within_5": 0.1,
+          "within_10": 0.2
+        },
+        "per_source_median_delta": {
+          "THUDM/LongBench": -80.0,
+          "TIGER-Lab/MMLU-Pro": -59.0,
+          "cais/mmlu": -59.0,
+          "google-research-datasets/mbpp": -58.0,
+          "google/IFEval": -58.0,
+          "openai/gsm8k": -58.0,
+          "openai_humaneval": -58.0,
+          "truthfulqa/truthful_qa": -58.0
+        },
+        "examples": [
+          {
+            "id": "mmlu_clinical_knowledge_001",
+            "source": "cais/mmlu",
+            "recorded_prompt_tokens": 121,
+            "expected_prompt_tokens": 182,
+            "delta": -61,
+            "relay_system": false,
+            "thinking_effort": "max"
+          },
+          {
+            "id": "mmlu_clinical_knowledge_002",
+            "source": "cais/mmlu",
+            "recorded_prompt_tokens": 102,
+            "expected_prompt_tokens": 161,
+            "delta": -59,
+            "relay_system": false,
+            "thinking_effort": "max"
+          },
+          {
+            "id": "mmlu_clinical_knowledge_003",
+            "source": "cais/mmlu",
+            "recorded_prompt_tokens": 97,
+            "expected_prompt_tokens": 156,
+            "delta": -59,
+            "relay_system": false,
+            "thinking_effort": "max"
+          },
+          {
+            "id": "mmlu_clinical_knowledge_004",
+            "source": "cais/mmlu",
+            "recorded_prompt_tokens": 111,
+            "expected_prompt_tokens": 169,
+            "delta": -58,
+            "relay_system": false,
+            "thinking_effort": "max"
+          },
+          {
+            "id": "mmlu_clinical_knowledge_005",
+            "source": "cais/mmlu",
+            "recorded_prompt_tokens": 104,
+            "expected_prompt_tokens": 162,
+            "delta": -58,
+            "relay_system": false,
+            "thinking_effort": "max"
+          },
+          {
+            "id": "mmlu_clinical_knowledge_006",
+            "source": "cais/mmlu",
+            "recorded_prompt_tokens": 123,
+            "expected_prompt_tokens": 185,
+            "delta": -62,
+            "relay_system": false,
+            "thinking_effort": "max"
+          },
+          {
+            "id": "mmlu_clinical_knowledge_007",
+            "source": "cais/mmlu",
+            "recorded_prompt_tokens": 86,
+            "expected_prompt_tokens": 146,
+            "delta": -60,
+            "relay_system": false,
+            "thinking_effort": "max"
+          },
+          {
+            "id": "mmlu_clinical_knowledge_008",
+            "source": "cais/mmlu",
+            "recorded_prompt_tokens": 104,
+            "expected_prompt_tokens": 162,
+            "delta": -58,
+            "relay_system": false,
+            "thinking_effort": "max"
+          },
+          {
+            "id": "mmlu_clinical_knowledge_009",
+            "source": "cais/mmlu",
+            "recorded_prompt_tokens": 114,
+            "expected_prompt_tokens": 182,
+            "delta": -68,
+            "relay_system": false,
+            "thinking_effort": "max"
+          },
+          {
+            "id": "mmlu_clinical_knowledge_010",
+            "source": "cais/mmlu",
+            "recorded_prompt_tokens": 85,
+            "expected_prompt_tokens": 143,
+            "delta": -58,
+            "relay_system": false,
+            "thinking_effort": "max"
+          }
+        ]
+      },
+      "official_bare_no_effort": {
+        "relay_system": false,
+        "thinking_effort": null,
+        "delta": {
+          "n": 1012,
+          "median": 9.0,
+          "mean": 9.43,
+          "stdev": 86.95,
+          "min": -388,
+          "max": 1863,
+          "p95_abs": 15,
+          "within_2": 2.37,
+          "within_5": 7.71,
+          "within_10": 80.04
+        },
+        "per_source_median_delta": {
+          "THUDM/LongBench": -13.0,
+          "TIGER-Lab/MMLU-Pro": 8.0,
+          "cais/mmlu": 8.0,
+          "google-research-datasets/mbpp": 9.0,
+          "google/IFEval": 9.0,
+          "openai/gsm8k": 9.0,
+          "openai_humaneval": 9.0,
+          "truthfulqa/truthful_qa": 9.0
+        },
+        "examples": [
+          {
+            "id": "mmlu_clinical_knowledge_001",
+            "source": "cais/mmlu",
+            "recorded_prompt_tokens": 121,
+            "expected_prompt_tokens": 115,
+            "delta": 6,
+            "relay_system": false,
+            "thinking_effort": null
+          },
+          {
+            "id": "mmlu_clinical_knowledge_002",
+            "source": "cais/mmlu",
+            "recorded_prompt_tokens": 102,
+            "expected_prompt_tokens": 94,
+            "delta": 8,
+            "relay_system": false,
+            "thinking_effort": null
+          },
+          {
+            "id": "mmlu_clinical_knowledge_003",
+            "source": "cais/mmlu",
+            "recorded_prompt_tokens": 97,
+            "expected_prompt_tokens": 89,
+            "delta": 8,
+            "relay_system": false,
+            "thinking_effort": null
+          },
+          {
+            "id": "mmlu_clinical_knowledge_004",
+            "source": "cais/mmlu",
+            "recorded_prompt_tokens": 111,
+            "expected_prompt_tokens": 102,
+            "delta": 9,
+            "relay_system": false,
+            "thinking_effort": null
+          },
+          {
+            "id": "mmlu_clinical_knowledge_005",
+            "source": "cais/mmlu",
+            "recorded_prompt_tokens": 104,
+            "expected_prompt_tokens": 95,
+            "delta": 9,
+            "relay_system": false,
+            "thinking_effort": null
+          },
+          {
+            "id": "mmlu_clinical_knowledge_006",
+            "source": "cais/mmlu",
+            "recorded_prompt_tokens": 123,
+            "expected_prompt_tokens": 118,
+            "delta": 5,
+            "relay_system": false,
+            "thinking_effort": null
+          },
+          {
+            "id": "mmlu_clinical_knowledge_007",
+            "source": "cais/mmlu",
+            "recorded_prompt_tokens": 86,
+            "expected_prompt_tokens": 79,
+            "delta": 7,
+            "relay_system": false,
+            "thinking_effort": null
+          },
+          {
+            "id": "mmlu_clinical_knowledge_008",
+            "source": "cais/mmlu",
+            "recorded_prompt_tokens": 104,
+            "expected_prompt_tokens": 95,
+            "delta": 9,
+            "relay_system": false,
+            "thinking_effort": null
+          },
+          {
+            "id": "mmlu_clinical_knowledge_009",
+            "source": "cais/mmlu",
+            "recorded_prompt_tokens": 114,
+            "expected_prompt_tokens": 115,
+            "delta": -1,
+            "relay_system": false,
+            "thinking_effort": null
+          },
+          {
+            "id": "mmlu_clinical_knowledge_010",
+            "source": "cais/mmlu",
+            "recorded_prompt_tokens": 85,
+            "expected_prompt_tokens": 76,
+            "delta": 9,
+            "relay_system": false,
+            "thinking_effort": null
+          }
+        ]
+      },
+      "relay_wrapper_plus_effort_max": {
+        "relay_system": true,
+        "thinking_effort": "max",
+        "delta": {
+          "n": 1012,
+          "median": -78.0,
+          "mean": -77.57,
+          "stdev": 86.95,
+          "min": -475,
+          "max": 1776,
+          "p95_abs": 90,
+          "within_2": 0.0,
+          "within_5": 0.1,
+          "within_10": 0.2
+        },
+        "per_source_median_delta": {
+          "THUDM/LongBench": -100.0,
+          "TIGER-Lab/MMLU-Pro": -79.0,
+          "cais/mmlu": -79.0,
+          "google-research-datasets/mbpp": -78.0,
+          "google/IFEval": -78.0,
+          "openai/gsm8k": -78.0,
+          "openai_humaneval": -78.0,
+          "truthfulqa/truthful_qa": -78.0
+        },
+        "examples": [
+          {
+            "id": "mmlu_clinical_knowledge_001",
+            "source": "cais/mmlu",
+            "recorded_prompt_tokens": 121,
+            "expected_prompt_tokens": 202,
+            "delta": -81,
+            "relay_system": true,
+            "thinking_effort": "max"
+          },
+          {
+            "id": "mmlu_clinical_knowledge_002",
+            "source": "cais/mmlu",
+            "recorded_prompt_tokens": 102,
+            "expected_prompt_tokens": 181,
+            "delta": -79,
+            "relay_system": true,
+            "thinking_effort": "max"
+          },
+          {
+            "id": "mmlu_clinical_knowledge_003",
+            "source": "cais/mmlu",
+            "recorded_prompt_tokens": 97,
+            "expected_prompt_tokens": 176,
+            "delta": -79,
+            "relay_system": true,
+            "thinking_effort": "max"
+          },
+          {
+            "id": "mmlu_clinical_knowledge_004",
+            "source": "cais/mmlu",
+            "recorded_prompt_tokens": 111,
+            "expected_prompt_tokens": 189,
+            "delta": -78,
+            "relay_system": true,
+            "thinking_effort": "max"
+          },
+          {
+            "id": "mmlu_clinical_knowledge_005",
+            "source": "cais/mmlu",
+            "recorded_prompt_tokens": 104,
+            "expected_prompt_tokens": 182,
+            "delta": -78,
+            "relay_system": true,
+            "thinking_effort": "max"
+          },
+          {
+            "id": "mmlu_clinical_knowledge_006",
+            "source": "cais/mmlu",
+            "recorded_prompt_tokens": 123,
+            "expected_prompt_tokens": 205,
+            "delta": -82,
+            "relay_system": true,
+            "thinking_effort": "max"
+          },
+          {
+            "id": "mmlu_clinical_knowledge_007",
+            "source": "cais/mmlu",
+            "recorded_prompt_tokens": 86,
+            "expected_prompt_tokens": 166,
+            "delta": -80,
+            "relay_system": true,
+            "thinking_effort": "max"
+          },
+          {
+            "id": "mmlu_clinical_knowledge_008",
+            "source": "cais/mmlu",
+            "recorded_prompt_tokens": 104,
+            "expected_prompt_tokens": 182,
+            "delta": -78,
+            "relay_system": true,
+            "thinking_effort": "max"
+          },
+          {
+            "id": "mmlu_clinical_knowledge_009",
+            "source": "cais/mmlu",
+            "recorded_prompt_tokens": 114,
+            "expected_prompt_tokens": 202,
+            "delta": -88,
+            "relay_system": true,
+            "thinking_effort": "max"
+          },
+          {
+            "id": "mmlu_clinical_knowledge_010",
+            "source": "cais/mmlu",
+            "recorded_prompt_tokens": 85,
+            "expected_prompt_tokens": 163,
+            "delta": -78,
+            "relay_system": true,
+            "thinking_effort": "max"
+          }
+        ]
+      },
+      "relay_wrapper_no_effort": {
+        "relay_system": true,
+        "thinking_effort": null,
+        "delta": {
+          "n": 1012,
+          "median": -11.0,
+          "mean": -10.57,
+          "stdev": 86.95,
+          "min": -408,
+          "max": 1843,
+          "p95_abs": 25,
+          "within_2": 0.3,
+          "within_5": 1.88,
+          "within_10": 25.69
+        },
+        "per_source_median_delta": {
+          "THUDM/LongBench": -33.0,
+          "TIGER-Lab/MMLU-Pro": -12.0,
+          "cais/mmlu": -12.0,
+          "google-research-datasets/mbpp": -11.0,
+          "google/IFEval": -11.0,
+          "openai/gsm8k": -11.0,
+          "openai_humaneval": -11.0,
+          "truthfulqa/truthful_qa": -11.0
+        },
+        "examples": [
+          {
+            "id": "mmlu_clinical_knowledge_001",
+            "source": "cais/mmlu",
+            "recorded_prompt_tokens": 121,
+            "expected_prompt_tokens": 135,
+            "delta": -14,
+            "relay_system": true,
+            "thinking_effort": null
+          },
+          {
+            "id": "mmlu_clinical_knowledge_002",
+            "source": "cais/mmlu",
+            "recorded_prompt_tokens": 102,
+            "expected_prompt_tokens": 114,
+            "delta": -12,
+            "relay_system": true,
+            "thinking_effort": null
+          },
+          {
+            "id": "mmlu_clinical_knowledge_003",
+            "source": "cais/mmlu",
+            "recorded_prompt_tokens": 97,
+            "expected_prompt_tokens": 109,
+            "delta": -12,
+            "relay_system": true,
+            "thinking_effort": null
+          },
+          {
+            "id": "mmlu_clinical_knowledge_004",
+            "source": "cais/mmlu",
+            "recorded_prompt_tokens": 111,
+            "expected_prompt_tokens": 122,
+            "delta": -11,
+            "relay_system": true,
+            "thinking_effort": null
+          },
+          {
+            "id": "mmlu_clinical_knowledge_005",
+            "source": "cais/mmlu",
+            "recorded_prompt_tokens": 104,
+            "expected_prompt_tokens": 115,
+            "delta": -11,
+            "relay_system": true,
+            "thinking_effort": null
+          },
+          {
+            "id": "mmlu_clinical_knowledge_006",
+            "source": "cais/mmlu",
+            "recorded_prompt_tokens": 123,
+            "expected_prompt_tokens": 138,
+            "delta": -15,
+            "relay_system": true,
+            "thinking_effort": null
+          },
+          {
+            "id": "mmlu_clinical_knowledge_007",
+            "source": "cais/mmlu",
+            "recorded_prompt_tokens": 86,
+            "expected_prompt_tokens": 99,
+            "delta": -13,
+            "relay_system": true,
+            "thinking_effort": null
+          },
+          {
+            "id": "mmlu_clinical_knowledge_008",
+            "source": "cais/mmlu",
+            "recorded_prompt_tokens": 104,
+            "expected_prompt_tokens": 115,
+            "delta": -11,
+            "relay_system": true,
+            "thinking_effort": null
+          },
+          {
+            "id": "mmlu_clinical_knowledge_009",
+            "source": "cais/mmlu",
+            "recorded_prompt_tokens": 114,
+            "expected_prompt_tokens": 135,
+            "delta": -21,
+            "relay_system": true,
+            "thinking_effort": null
+          },
+          {
+            "id": "mmlu_clinical_knowledge_010",
+            "source": "cais/mmlu",
+            "recorded_prompt_tokens": 85,
+            "expected_prompt_tokens": 96,
+            "delta": -11,
+            "relay_system": true,
+            "thinking_effort": null
+          }
+        ]
+      }
+    },
+    "verdict": "inconsistent_with_official_kimi_k3_tokenizer"
+  }
+}
