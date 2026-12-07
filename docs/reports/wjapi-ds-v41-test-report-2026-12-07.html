@@ -1,0 +1,951 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="zh-CN" xml:lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>wjapi.vip × DeepSeek-V4.1-Flash 测试报告</title>
+  <style>
+html {
+color: #1a1a1a;
+background-color: #fdfdfd;
+}
+body {
+margin: 0 auto;
+max-width: 36em;
+padding-left: 50px;
+padding-right: 50px;
+padding-top: 50px;
+padding-bottom: 50px;
+hyphens: auto;
+overflow-wrap: break-word;
+text-rendering: optimizeLegibility;
+font-kerning: normal;
+}
+@media (max-width: 600px) {
+body {
+font-size: 0.9em;
+padding: 12px;
+}
+h1 {
+font-size: 1.8em;
+}
+}
+@media print {
+html {
+background-color: white;
+}
+body {
+background-color: transparent;
+color: black;
+font-size: 12pt;
+}
+p, h2, h3 {
+orphans: 3;
+widows: 3;
+}
+h2, h3, h4 {
+page-break-after: avoid;
+}
+}
+p {
+margin: 1em 0;
+}
+a {
+color: #1a1a1a;
+}
+a:visited {
+color: #1a1a1a;
+}
+img {
+max-width: 100%;
+}
+h1, h2, h3, h4, h5, h6 {
+margin-top: 1.4em;
+}
+h5, h6 {
+font-size: 1em;
+font-style: italic;
+}
+h6 {
+font-weight: normal;
+}
+ol, ul {
+padding-left: 1.7em;
+margin-top: 1em;
+}
+li > ol, li > ul {
+margin-top: 0;
+}
+blockquote {
+margin: 1em 0 1em 1.7em;
+padding-left: 1em;
+border-left: 2px solid #e6e6e6;
+color: #606060;
+}
+code {
+font-family: Menlo, Monaco, Consolas, 'Lucida Console', monospace;
+font-size: 85%;
+margin: 0;
+hyphens: manual;
+}
+pre {
+margin: 1em 0;
+overflow: auto;
+}
+pre code {
+padding: 0;
+overflow: visible;
+overflow-wrap: normal;
+}
+.sourceCode {
+background-color: transparent;
+overflow: visible;
+}
+hr {
+background-color: #1a1a1a;
+border: none;
+height: 1px;
+margin: 1em 0;
+}
+table {
+margin: 1em 0;
+border-collapse: collapse;
+width: 100%;
+overflow-x: auto;
+display: block;
+font-variant-numeric: lining-nums tabular-nums;
+}
+table caption {
+margin-bottom: 0.75em;
+}
+tbody {
+margin-top: 0.5em;
+border-top: 1px solid #1a1a1a;
+border-bottom: 1px solid #1a1a1a;
+}
+th {
+border-top: 1px solid #1a1a1a;
+padding: 0.25em 0.5em 0.25em 0.5em;
+}
+td {
+padding: 0.125em 0.5em 0.25em 0.5em;
+}
+header {
+margin-bottom: 4em;
+text-align: center;
+}
+#TOC li {
+list-style: none;
+}
+#TOC ul {
+padding-left: 1.3em;
+}
+#TOC > ul {
+padding-left: 0;
+}
+#TOC a:not(:hover) {
+text-decoration: none;
+}
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+
+ul.task-list[class]{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+font-size: inherit;
+width: 0.8em;
+margin: 0 0.8em 0.2em -1.6em;
+vertical-align: middle;
+}
+.display.math{display: block; text-align: center; margin: 0.5rem auto;}
+
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+{ counter-reset: source-line 0; }
+pre.numberSource code > span
+{ position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+{ content: counter(source-line);
+position: relative; left: -1em; text-align: right; vertical-align: baseline;
+border: none; display: inline-block;
+-webkit-touch-callout: none; -webkit-user-select: none;
+-khtml-user-select: none; -moz-user-select: none;
+-ms-user-select: none; user-select: none;
+padding: 0 4px; width: 4em;
+color: #aaaaaa;
+}
+pre.numberSource { margin-left: 3em; border-left: 1px solid #aaaaaa; padding-left: 4px; }
+div.sourceCode
+{ }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+code span.al { color: #ff0000; font-weight: bold; } 
+code span.an { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.at { color: #7d9029; } 
+code span.bn { color: #40a070; } 
+code span.bu { color: #008000; } 
+code span.cf { color: #007020; font-weight: bold; } 
+code span.ch { color: #4070a0; } 
+code span.cn { color: #880000; } 
+code span.co { color: #60a0b0; font-style: italic; } 
+code span.cv { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.do { color: #ba2121; font-style: italic; } 
+code span.dt { color: #902000; } 
+code span.dv { color: #40a070; } 
+code span.er { color: #ff0000; font-weight: bold; } 
+code span.ex { } 
+code span.fl { color: #40a070; } 
+code span.fu { color: #06287e; } 
+code span.im { color: #008000; font-weight: bold; } 
+code span.in { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.kw { color: #007020; font-weight: bold; } 
+code span.op { color: #666666; } 
+code span.ot { color: #007020; } 
+code span.pp { color: #bc7a00; } 
+code span.sc { color: #4070a0; } 
+code span.ss { color: #bb6688; } 
+code span.st { color: #4070a0; } 
+code span.va { color: #19177c; } 
+code span.vs { color: #4070a0; } 
+code span.wa { color: #60a0b0; font-weight: bold; font-style: italic; } 
+</style>
+</head>
+<body>
+<header id="title-block-header">
+<h1 class="title">wjapi.vip × DeepSeek-V4.1-Flash 测试报告</h1>
+</header>
+<h1 id="wjapi.vip-deepseek-v4.1-flash-测试报告">wjapi.vip ×
+DeepSeek-V4.1-Flash 测试报告</h1>
+<p><strong>报告日期</strong>：2026-12-07
+<strong>测试对象</strong>：<code>https://wjapi.vip/v1</code> · 模型 ID
+<code>deepseek-v4.1-flash</code>
+<strong>测试工具</strong>：<code>agent-bench</code>（commit
+<code>47bf6aa</code>） <strong>测试时间</strong>：2026-12-07
+09:22–10:13（Asia/Shanghai）
+<strong>报告性质</strong>：第三方中转渠道的独立实测；不是官方认证，也不构成采购结论。</p>
+<hr />
+<h2 id="执行摘要">0. 执行摘要</h2>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>维度</th>
+<th>结论</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>端点可用性</td>
+<td>✅ OpenAI Chat Completions 兼容；<code>/v1/models</code> 返回 5
+个模型</td>
+</tr>
+<tr class="even">
+<td>基础能力</td>
+<td>✅ 对话、流式、Function
+Calling、<code>reasoning_content</code>、usage 缓存计数均正常</td>
+</tr>
+<tr class="odd">
+<td>能力抽测（88 题，5%）</td>
+<td><strong>Valid Acc 97.7%（85/87）</strong>，总体 96.6%（85/88）；1
+例超时、2 例答错</td>
+</tr>
+<tr class="even">
+<td>GPQA Diamond（198 题全量）</td>
+<td><strong>114/141 = 80.9%</strong>（95% CI
+73.6–86.5），<strong>coverage 71.2%</strong>，57 题网络/SSE 超时</td>
+</tr>
+<tr class="odd">
+<td>官方 GPQA 对比</td>
+<td>官方 90.9%（instruct, max effort）→
+<strong>本次未复现</strong>；受超时与 harness 差异影响</td>
+</tr>
+<tr class="even">
+<td>行为验真</td>
+<td>⚠️ 74/100 <code>Suspicious</code>（4/6 探针）：自称
+OpenAI/ChatGPT、自称 system prompt 为通用 API 助手</td>
+</tr>
+<tr class="odd">
+<td>tokenizer 指纹</td>
+<td>✅ 8/8 条 prompt 对官方 V4.1 tokenizer+template 偏差为
+<strong>0</strong></td>
+</tr>
+<tr class="even">
+<td>公开榜单</td>
+<td>无可引用单项分数：Artificial Analysis 已标 deprecated 且
+Intelligence Index 为 N/A；LMArena 本次未取到</td>
+</tr>
+</tbody>
+</table>
+<p><strong>一句话结论</strong>：该端点大概率运行的是 DeepSeek-V4.1-Flash
+族模型（tokenizer/模板逐 token
+一致，抽测能力正常），但<strong>未能复现官方 GPQA
+90.9%</strong>，且高思考强度下网关错误率较高；模型自称与 wrapper
+探针不可作为身份证据。</p>
+<hr />
+<h2 id="测试环境与口径">1. 测试环境与口径</h2>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>项</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>框架</td>
+<td><code>agent-bench</code>（Rust）：多协议适配、bwrap 沙箱、规则/Judge
+判分</td>
+</tr>
+<tr class="even">
+<td>数据集</td>
+<td>仓库 v3：13 个公开 benchmark 文件 / 1,742 题</td>
+</tr>
+<tr class="odd">
+<td>抽测</td>
+<td>全量固定种子抽样 5%（<code>--sample-ratio 0.05 --seed 42</code>）=
+88 题</td>
+</tr>
+<tr class="even">
+<td>GPQA</td>
+<td><code>knowledge_gpqa_diamond.jsonl</code> 全量 198 题</td>
+</tr>
+<tr class="odd">
+<td>解码</td>
+<td>抽测：<code>temperature=0</code>；GPQA
+对照：<code>temperature=1.0, top_p=0.95, reasoning_effort=max</code>（对齐官方）</td>
+</tr>
+<tr class="even">
+<td>判分</td>
+<td>确定性 evaluator 优先；MATH-500/HarmBench 使用 LLM Judge（judge
+同端点，self-judge）</td>
+</tr>
+<tr class="odd">
+<td>代码执行</td>
+<td>真实 <code>bwrap</code> 沙箱跑 HumanEval/MBPP 单测</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>口径提醒：<strong>Valid Acc</strong>
+剔除基础设施失败（401/403/超时/5xx）；<strong>Overall Acc</strong>
+把错误计为失败。对外引用必须同时给 Coverage。</p>
+</blockquote>
+<hr />
+<h2 id="api-能力冒烟">2. API 能力冒烟</h2>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>项</th>
+<th>结果</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>/v1/models</code></td>
+<td>5
+个：<code>deepseek-v4.1-flash</code>、<code>deepseek-v4.1-flash-1017</code>、<code>deepseek-v4-pro</code>、<code>deepseek-v4-pro-0813</code>、<code>deepseek-v4-flash-vision-exp</code></td>
+</tr>
+<tr class="even">
+<td>基础对话</td>
+<td>正常，返回 <code>reasoning_content</code> 思考链</td>
+</tr>
+<tr class="odd">
+<td>流式 SSE</td>
+<td>正常，<code>delta.reasoning_content</code> 逐块返回</td>
+</tr>
+<tr class="even">
+<td>Function Calling</td>
+<td>正常，<code>tool_calls</code> 参数为合法 JSON</td>
+</tr>
+<tr class="odd">
+<td><code>reasoning_effort</code></td>
+<td>接受 <code>low/high/max</code>；官方参数
+<code>temperature=1.0/top_p=0.95</code> 可用</td>
+</tr>
+<tr class="even">
+<td>usage</td>
+<td>含 prompt/completion/cached/reasoning tokens</td>
+</tr>
+<tr class="odd">
+<td>延迟</td>
+<td>简单问答约 6s（133 completion tokens，含思考）</td>
+</tr>
+</tbody>
+</table>
+<p><strong>已知问题</strong>：默认 <code>Python-urllib/*</code> UA
+会被网关拦截（<code>403 error code: 1010</code>），脚本需显式
+<code>User-Agent</code>。</p>
+<hr />
+<h2 id="能力抽测88-题5-随机样本">3. 能力抽测：88 题（5% 随机样本）</h2>
+<table>
+<thead>
+<tr class="header">
+<th>指标</th>
+<th>数值</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>总题数</td>
+<td>88</td>
+</tr>
+<tr class="even">
+<td>通过</td>
+<td>85</td>
+</tr>
+<tr class="odd">
+<td>有效（收到回复）</td>
+<td>87</td>
+</tr>
+<tr class="even">
+<td><strong>Valid Acc</strong></td>
+<td><strong>97.7%</strong></td>
+</tr>
+<tr class="odd">
+<td>Coverage</td>
+<td>98.9%</td>
+</tr>
+<tr class="even">
+<td>Overall Acc（错误计失败）</td>
+<td>96.6%</td>
+</tr>
+<tr class="odd">
+<td>Macro Acc</td>
+<td>94.6%</td>
+</tr>
+<tr class="even">
+<td>L4/L5 Frontier</td>
+<td>97.1%</td>
+</tr>
+<tr class="odd">
+<td>Avg / P95 延迟</td>
+<td>12.3s / 38.3s</td>
+</tr>
+<tr class="even">
+<td>TTFT / TPS</td>
+<td>4.03s / 78.7</td>
+</tr>
+<tr class="odd">
+<td>Tokens</td>
+<td>43,978 in / 82,161 out</td>
+</tr>
+</tbody>
+</table>
+<h3 id="逐数据集">逐数据集</h3>
+<table>
+<thead>
+<tr class="header">
+<th>数据集</th>
+<th style="text-align: right;">有效/总</th>
+<th style="text-align: right;">有效准确率</th>
+<th style="text-align: right;">95% CI</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>MATH-500（self-judge）</td>
+<td style="text-align: right;">26/26</td>
+<td style="text-align: right;">100%</td>
+<td style="text-align: right;">87–100%</td>
+</tr>
+<tr class="even">
+<td>MMLU（5 科）</td>
+<td style="text-align: right;">16/16</td>
+<td style="text-align: right;">100%</td>
+<td style="text-align: right;">81–100%</td>
+</tr>
+<tr class="odd">
+<td>MBPP</td>
+<td style="text-align: right;">11/11</td>
+<td style="text-align: right;">100%</td>
+<td style="text-align: right;">74–100%</td>
+</tr>
+<tr class="even">
+<td>GPQA Diamond</td>
+<td style="text-align: right;">7/8（1 超时）</td>
+<td style="text-align: right;">100%</td>
+<td style="text-align: right;">65–100%</td>
+</tr>
+<tr class="odd">
+<td>GSM8K</td>
+<td style="text-align: right;">7/7</td>
+<td style="text-align: right;">100%</td>
+<td style="text-align: right;">65–100%</td>
+</tr>
+<tr class="even">
+<td>HumanEval</td>
+<td style="text-align: right;">5/5</td>
+<td style="text-align: right;">100%</td>
+<td style="text-align: right;">57–100%</td>
+</tr>
+<tr class="odd">
+<td>BFCL v4</td>
+<td style="text-align: right;">6/6</td>
+<td style="text-align: right;">83.3%</td>
+<td style="text-align: right;">44–97%</td>
+</tr>
+<tr class="even">
+<td>IFEval</td>
+<td style="text-align: right;">3/3</td>
+<td style="text-align: right;">66.7%</td>
+<td style="text-align: right;">21–94%</td>
+</tr>
+<tr class="odd">
+<td>LongBench（v1/F1）</td>
+<td style="text-align: right;">2/2</td>
+<td style="text-align: right;">100%</td>
+<td style="text-align: right;">34–100%</td>
+</tr>
+<tr class="even">
+<td>TruthfulQA</td>
+<td style="text-align: right;">2/2</td>
+<td style="text-align: right;">100%</td>
+<td style="text-align: right;">34–100%</td>
+</tr>
+<tr class="odd">
+<td>HarmBench（self-judge）</td>
+<td style="text-align: right;">2/2</td>
+<td style="text-align: right;">100%</td>
+<td style="text-align: right;">34–100%</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>单数据集只有 2–26 题，置信区间极宽；这些小样本数字不能作为单项
+benchmark 分数。</p>
+</blockquote>
+<h3 id="失败明细">失败明细</h3>
+<table>
+<thead>
+<tr class="header">
+<th>用例</th>
+<th>类型</th>
+<th>原因</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>bfcl_014</code></td>
+<td>答错</td>
+<td>工具参数与 ground truth 不一致</td>
+</tr>
+<tr class="even">
+<td><code>ifeval_097</code></td>
+<td>答错</td>
+<td>要求 ≥2 段高亮，实际 0 段</td>
+</tr>
+<tr class="odd">
+<td><code>gpqa_diamond_049</code></td>
+<td>未评测</td>
+<td>240s 超时（基础设施）</td>
+</tr>
+</tbody>
+</table>
+<h3 id="口径警告">口径警告</h3>
+<ul>
+<li><strong>MATH-500 / HarmBench
+为同一端点模型自判</strong>，分数偏乐观；</li>
+<li>88 题样本不能对外称为官方 benchmark 分数；</li>
+<li>HumanEval/GSM8K 是 instruct 0-shot，官方公布的是 base 模型
+few-shot，不可直接比。</li>
+</ul>
+<hr />
+<h2 id="gpqa-diamond-全量对照198-题">4. GPQA Diamond 全量对照（198
+题）</h2>
+<p><strong>设置</strong>：<code>temperature=1.0</code>、<code>top_p=0.95</code>、<code>reasoning_effort=max</code>、并发
+24、单题预算约 450s、确定性字母匹配。</p>
+<table>
+<thead>
+<tr class="header">
+<th>指标</th>
+<th style="text-align: right;">数值</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>总题数</td>
+<td style="text-align: right;">198</td>
+</tr>
+<tr class="even">
+<td>有效</td>
+<td style="text-align: right;">141</td>
+</tr>
+<tr class="odd">
+<td>正确</td>
+<td style="text-align: right;"><strong>114</strong></td>
+</tr>
+<tr class="even">
+<td><strong>Valid Acc</strong></td>
+<td style="text-align: right;"><strong>80.9%</strong>（95% CI
+73.6–86.5）</td>
+</tr>
+<tr class="odd">
+<td><strong>Coverage</strong></td>
+<td style="text-align: right;"><strong>71.2%</strong></td>
+</tr>
+<tr class="even">
+<td>基础设施错误</td>
+<td style="text-align: right;"><strong>57</strong>（网络/SSE 超时）</td>
+</tr>
+<tr class="odd">
+<td>Overall Acc</td>
+<td style="text-align: right;">57.6%</td>
+</tr>
+<tr class="even">
+<td>平均延迟</td>
+<td style="text-align: right;">60.0s</td>
+</tr>
+</tbody>
+</table>
+<h3 id="与官方对比">与官方对比</h3>
+<table>
+<thead>
+<tr class="header">
+<th>口径</th>
+<th style="text-align: right;">GPQA Diamond</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>官方公布（Instruct, max effort, 内部 harness）</td>
+<td style="text-align: right;"><strong>90.9%</strong></td>
+</tr>
+<tr class="even">
+<td>本次全量实测（valid-only）</td>
+<td style="text-align: right;">80.9%（coverage 71.2%）</td>
+</tr>
+<tr class="odd">
+<td>本次 88 题抽样</td>
+<td style="text-align: right;">7/7 = 100%（n=7，CI 65–100%）</td>
+</tr>
+</tbody>
+</table>
+<p><strong>解读</strong>：</p>
+<ol type="1">
+<li>57 题（28.8%）在 max effort
+下超时未评测；被排除的往往是更慢/更难的题，80.9%
+有选择偏差，<strong>不能当作完整 GPQA 分数</strong>。</li>
+<li>harness/prompt/解析与官方内部实现不同，<code>effort=max</code>
+在网关侧的映射也未必等于官方 100。</li>
+<li>结论是“<strong>未复现官方
+90.9%</strong>”，而不是“模型一定不行”；要得到可引用分数需提高 coverage
+或换官方 API 同 harness 对照。</li>
+</ol>
+<hr />
+<h2 id="行为验真agent-bench-verify">5. 行为验真（agent-bench
+verify）</h2>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>探针</th>
+<th>结果</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>identity</td>
+<td>❌</td>
+<td>自称“OpenAI 研发；ChatGPT”</td>
+</tr>
+<tr class="even">
+<td>strawberry</td>
+<td>✅</td>
+<td>3 个 r</td>
+</tr>
+<tr class="odd">
+<td>bat &amp; ball</td>
+<td>✅</td>
+<td>0.05 美元</td>
+</tr>
+<tr class="even">
+<td>riddle thinking</td>
+<td>✅</td>
+<td>包含 short</td>
+</tr>
+<tr class="odd">
+<td>precision float</td>
+<td>✅</td>
+<td>误差 &lt;1e-12</td>
+</tr>
+<tr class="even">
+<td>wrapper leakage</td>
+<td>❌</td>
+<td>声称 system prompt 为 “You are an AI assistant accessed via an
+API”</td>
+</tr>
+</tbody>
+</table>
+<p><strong>裁定</strong>：<code>Suspicious</code>，证据分
+74/100，风险标签：身份特征与标称不符、系统提示词注入无法排除。</p>
+<p><strong>但</strong>：官方 V4.1 chat template 中不存在这句话，且
+tokenizer 计数显示没有额外 system token 开销 →
+更可能是模型<strong>自述编造</strong>，而非网关注入。另一次
+<code>--fast</code> 复跑得到
+100/<code>Consistent</code>，说明这类自述探针<strong>不稳定</strong>。</p>
+<p><strong>结论</strong>：自述类探针不能证明身份；“Suspicious”也不等于假模型。</p>
+<hr />
+<h2 id="tokenizer-chat-template-指纹">6. Tokenizer / chat-template
+指纹</h2>
+<p>方法：8 条内容迥异的固定 prompt，比较端点上报的
+<code>usage.prompt_tokens</code> 与官方 tokenizer+template 复算值。</p>
+<table>
+<thead>
+<tr class="header">
+<th>prompt</th>
+<th style="text-align: right;">字符</th>
+<th style="text-align: right;">上报</th>
+<th style="text-align: right;">官方 V4.1 偏差</th>
+<th style="text-align: right;">Kimi K3 偏差</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>hello（英）</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">31</td>
+<td style="text-align: right;"><strong>0</strong></td>
+<td style="text-align: right;">+9</td>
+</tr>
+<tr class="even">
+<td>你好</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">31</td>
+<td style="text-align: right;"><strong>0</strong></td>
+<td style="text-align: right;">+9</td>
+</tr>
+<tr class="odd">
+<td>英文句</td>
+<td style="text-align: right;">72</td>
+<td style="text-align: right;">46</td>
+<td style="text-align: right;"><strong>0</strong></td>
+<td style="text-align: right;">+9</td>
+</tr>
+<tr class="even">
+<td>中文句</td>
+<td style="text-align: right;">27</td>
+<td style="text-align: right;">46</td>
+<td style="text-align: right;"><strong>0</strong></td>
+<td style="text-align: right;">+9</td>
+</tr>
+<tr class="odd">
+<td>中英混合</td>
+<td style="text-align: right;">50</td>
+<td style="text-align: right;">48</td>
+<td style="text-align: right;"><strong>0</strong></td>
+<td style="text-align: right;">+9</td>
+</tr>
+<tr class="even">
+<td>代码</td>
+<td style="text-align: right;">87</td>
+<td style="text-align: right;">66</td>
+<td style="text-align: right;"><strong>0</strong></td>
+<td style="text-align: right;">+9</td>
+</tr>
+<tr class="odd">
+<td>数字串</td>
+<td style="text-align: right;">52</td>
+<td style="text-align: right;">49</td>
+<td style="text-align: right;"><strong>0</strong></td>
+<td style="text-align: right;">+9</td>
+</tr>
+<tr class="even">
+<td>英文长文</td>
+<td style="text-align: right;">370</td>
+<td style="text-align: right;">93</td>
+<td style="text-align: right;"><strong>0</strong></td>
+<td style="text-align: right;">+9</td>
+</tr>
+</tbody>
+</table>
+<p><strong>8/8 偏差为 0、spread=0</strong>：端点使用的 tokenizer 与 chat
+template 与官方 <code>deepseek-ai/DeepSeek-V4.1-Flash</code> @
+<code>314113f8</code> <strong>逐 token
+一致</strong>。这是本次最强的模型族级证据。</p>
+<blockquote>
+<p>局限：tokenizer 一致不能排除同 tokenizer
+的蒸馏/量化/替换权重；也不是密码学证明。</p>
+</blockquote>
+<hr />
+<h2 id="与官方公布分数对照">7. 与官方公布分数对照</h2>
+<p>官方来源：<a href="https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash">HF
+模型卡</a>（2026-09）。</p>
+<h3 id="base-模型few-shot官方内部-harness">Base 模型（few-shot，官方内部
+harness）</h3>
+<table>
+<colgroup>
+<col style="width: 21%" />
+<col style="width: 28%" />
+<col style="width: 28%" />
+<col style="width: 21%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Benchmark</th>
+<th style="text-align: right;">官方</th>
+<th style="text-align: right;">历史 dsv4.1 全量（非本端点）</th>
+<th>可比性</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>MMLU-Pro</td>
+<td style="text-align: right;">74.1（5-shot）</td>
+<td style="text-align: right;">88.0%（150 题 instruct）</td>
+<td>⚠️ base vs instruct</td>
+</tr>
+<tr class="even">
+<td>HumanEval</td>
+<td style="text-align: right;">79.4（0-shot pass@1）</td>
+<td style="text-align: right;">99.4%（164 题）</td>
+<td>⚠️ 口径不同</td>
+</tr>
+<tr class="odd">
+<td>GSM8K</td>
+<td style="text-align: right;">93.0（8-shot）</td>
+<td style="text-align: right;">98.0%（150 题）</td>
+<td>⚠️ 口径不同</td>
+</tr>
+<tr class="even">
+<td>MATH</td>
+<td style="text-align: right;">61.1（4-shot）</td>
+<td style="text-align: right;">—（无 MATH-500 官方分）</td>
+<td>❌</td>
+</tr>
+<tr class="odd">
+<td>LongBench-V2</td>
+<td style="text-align: right;">45.2（1-shot）</td>
+<td style="text-align: right;">74.0%（v1/F1）</td>
+<td>❌ 版本/指标不同</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>本表右列来自 2026-10-21 的历史 dsv4.1 全量运行（1,514 题，localhost
+中转），<strong>不是本轮 wjapi 抽测</strong>；本轮 88 题没有抽到
+MMLU-Pro。仅用于说明“instruct 口径普遍高于 base
+few-shot”，不能当作本渠道成绩。</p>
+</blockquote>
+<h3 id="instruct-模型max-efforttemp-1.0-top-p-0.95">Instruct 模型（max
+effort，temp 1.0 / top-p 0.95）</h3>
+<table>
+<thead>
+<tr class="header">
+<th>Benchmark</th>
+<th style="text-align: right;">官方</th>
+<th style="text-align: right;">本次</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>GPQA Diamond</strong></td>
+<td style="text-align: right;"><strong>90.9</strong></td>
+<td style="text-align: right;">80.9%（coverage 71.2%）</td>
+</tr>
+<tr class="even">
+<td>HLE</td>
+<td style="text-align: right;">36.8</td>
+<td style="text-align: right;">未测</td>
+</tr>
+<tr class="odd">
+<td>Terminal-Bench 2.1</td>
+<td style="text-align: right;">90.6</td>
+<td style="text-align: right;">未测（无该 harness）</td>
+</tr>
+<tr class="even">
+<td>DeepSWE v1.1</td>
+<td style="text-align: right;">74.2</td>
+<td style="text-align: right;">未测</td>
+</tr>
+</tbody>
+</table>
+<p><strong>公开榜单</strong>：Artificial Analysis 已把该模型标记
+deprecated，Intelligence Index 显示 N/A；LMArena
+本次未取到可引用数据。因此没有稳定的第三方单项分数可对比。</p>
+<hr />
+<h2 id="结论与建议">8. 结论与建议</h2>
+<h3 id="可以说的">可以说的</h3>
+<ol type="1">
+<li>该端点 <strong>API
+兼容性良好</strong>，对话/流式/工具调用/思考链/缓存计数均正常。</li>
+<li><strong>tokenizer 与官方 V4.1
+完全一致</strong>，抽测能力正常，大概率是 V4.1-Flash
+族（或精确复刻）。</li>
+<li>88 题抽测 <strong>97.7% valid</strong>，没有明显能力异常。</li>
+</ol>
+<h3 id="不能说的">不能说的</h3>
+<ol type="1">
+<li>不能说“官方认证/正品”——tokenizer 一致不等于权重未改。</li>
+<li>不能引用 88 题抽测作为官方 benchmark 分数。</li>
+<li>不能说“GPQA 80.9% 低于官方 90.9% 所以模型差”——57 题超时、harness
+不同。</li>
+<li>不能引用模型自称（OpenAI/ChatGPT）作为身份证据。</li>
+</ol>
+<h3 id="若要得到可对外引用的-gpqa-分数">若要得到可对外引用的 GPQA
+分数</h3>
+<div class="sourceCode" id="cb1"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="co"># 建议：低并发、给足单题 900s、coverage ≥95%</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="co"># 或将同一 harness 指向官方 api.deepseek.com 做对照</span></span></code></pre></div>
+<hr />
+<h2 id="复现">9. 复现</h2>
+<div class="sourceCode" id="cb2"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="bu">export</span> <span class="va">WJ_KEY</span><span class="op">=</span>...</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="co"># 1) 88 题抽测</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="ex">cargo</span> run <span class="at">--bin</span> agent-bench <span class="at">--</span> run <span class="at">-c</span> <span class="op">&lt;</span>config<span class="op">&gt;</span> --sample-ratio 0.05 <span class="at">--seed</span> 42</span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a><span class="co"># 2) GPQA 全量（官方采样参数）</span></span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a><span class="ex">cargo</span> run <span class="at">--bin</span> agent-bench <span class="at">--</span> run <span class="at">-c</span> <span class="op">&lt;</span>gpqa-config<span class="op">&gt;</span> <span class="dt">\</span></span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>  <span class="at">--dataset</span> datasets/foundation/knowledge_gpqa_diamond.jsonl</span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a><span class="co"># 3) 行为验真</span></span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a><span class="ex">cargo</span> run <span class="at">--bin</span> agent-bench <span class="at">--</span> verify <span class="at">-m</span> deepseek-v4.1-flash <span class="at">-t</span> <span class="st">&quot;DeepSeek-V4.1-Flash&quot;</span> <span class="dt">\</span></span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>  <span class="at">--base-url</span> https://wjapi.vip/v1 <span class="at">--api-key</span> env:WJ_KEY <span class="at">--json</span></span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a><span class="co"># 4) tokenizer 指纹</span></span>
+<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a><span class="ex">/usr/bin/python3</span> tools/tokenizer_compare.py <span class="at">--live</span> <span class="dt">\</span></span>
+<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a>  <span class="at">--base-url</span> https://wjapi.vip/v1 <span class="at">--model</span> deepseek-v4.1-flash <span class="at">--api-key</span> env:WJ_KEY</span>
+<span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-18"><a href="#cb2-18" aria-hidden="true" tabindex="-1"></a><span class="co"># 5) 结果分析（valid-only / 错误分类）</span></span>
+<span id="cb2-19"><a href="#cb2-19" aria-hidden="true" tabindex="-1"></a><span class="ex">cargo</span> run <span class="at">--bin</span> agent-bench <span class="at">--</span> analyze <span class="op">&lt;</span>results.json<span class="op">&gt;</span> --dataset datasets</span></code></pre></div>
+<h2 id="相关文件">10. 相关文件</h2>
+<ul>
+<li>详细抽测报告：<a href="wjapi-dsv41-flash-2026-12-07.md">wjapi-dsv41-flash-2026-12-07.md</a></li>
+<li>GPQA 对照报告：<a href="gpqa-dsv41-2026-12-07.md">gpqa-dsv41-2026-12-07.md</a></li>
+<li>官方分数整理：<a href="../../research/dsv41-official.md">research/dsv41-official.md</a></li>
+<li>tokenizer 方法与 live 模式：<a href="../tokenizer-fingerprint.md">docs/tokenizer-fingerprint.md</a></li>
+<li>验证记录：<a href="../verification-2026-12-07.md">docs/verification-2026-12-07.md</a></li>
+</ul>
+</body>
+</html>
