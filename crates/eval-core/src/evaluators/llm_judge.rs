@@ -16,6 +16,9 @@ pub struct JudgeOutput {
 pub struct LlmJudgeEvaluator {
     judge_client: Arc<dyn ModelClient>,
     judge_prompt_template: String,
+    /// Number of independent judge calls; majority vote + score range are
+    /// reported to expose judge instability.
+    repeats: usize,
 }
 
 impl LlmJudgeEvaluator {
@@ -55,7 +58,13 @@ Provide your evaluation in strict JSON format only:
         Self {
             judge_client,
             judge_prompt_template: default_template,
+            repeats: 1,
         }
+    }
+
+    pub fn with_repeats(mut self, repeats: usize) -> Self {
+        self.repeats = repeats.clamp(1, 9);
+        self
     }
 
     pub fn with_custom_template(mut self, template: impl Into<String>) -> Self {
@@ -97,46 +106,111 @@ impl Evaluator for LlmJudgeEvaluator {
             ),
             ChatMessage::user(formatted_prompt),
         ];
-        let judge_resp = self.judge_client.chat_complete(&messages, None).await?;
-        let usage = judge_resp.usage;
-        let cost = judge_resp.estimated_cost_usd;
+        let mut outcomes: Vec<(bool, f64, String)> = Vec::new();
+        let mut total_prompt_tokens = 0u32;
+        let mut total_completion_tokens = 0u32;
+        let mut total_cost = 0.0f64;
+        let mut judge_errors = 0usize;
+        let mut first_error: Option<String> = None;
 
-        let Some(json_val) = super::schema::JsonSchemaEvaluator::extract_json(&judge_resp.text)
-        else {
+        for _ in 0..self.repeats {
+            match self.judge_client.chat_complete(&messages, None).await {
+                Ok(judge_resp) => {
+                    total_prompt_tokens += judge_resp.usage.prompt_tokens;
+                    total_completion_tokens += judge_resp.usage.completion_tokens;
+                    total_cost += judge_resp.estimated_cost_usd;
+                    let Some(json_val) =
+                        super::schema::JsonSchemaEvaluator::extract_json(&judge_resp.text)
+                    else {
+                        judge_errors += 1;
+                        if first_error.is_none() {
+                            first_error = Some(format!(
+                                "non-JSON judge output: {}",
+                                judge_resp.text.chars().take(200).collect::<String>()
+                            ));
+                        }
+                        continue;
+                    };
+                    let score = json_val
+                        .get("score")
+                        .and_then(|s| s.as_f64())
+                        .unwrap_or(0.0)
+                        .clamp(0.0, 1.0);
+                    let claimed_passed = json_val
+                        .get("passed")
+                        .and_then(|p| p.as_bool())
+                        .unwrap_or(score >= 0.7);
+                    let passed = claimed_passed && score >= 0.7;
+                    let reasoning = json_val
+                        .get("reasoning")
+                        .or_else(|| json_val.get("reason"))
+                        .and_then(|r| r.as_str())
+                        .unwrap_or("Evaluated by LLM Judge")
+                        .to_string();
+                    outcomes.push((passed, score, reasoning));
+                }
+                Err(e) => {
+                    judge_errors += 1;
+                    if first_error.is_none() {
+                        first_error = Some(e.to_string());
+                    }
+                }
+            }
+        }
+
+        if outcomes.is_empty() {
             return Ok(EvaluationResult::fail(format!(
-                "LLM judge returned non-JSON output; refusing to guess. Raw: {}",
-                judge_resp.text.chars().take(400).collect::<String>()
+                "LLM judge failed for all {} repeat(s): {}",
+                self.repeats,
+                first_error.unwrap_or_else(|| "unknown error".to_string())
             ))
-            .with_judge_usage(usage.prompt_tokens, usage.completion_tokens, cost));
-        };
+            .with_judge_usage(
+                total_prompt_tokens,
+                total_completion_tokens,
+                total_cost,
+            ));
+        }
 
-        let score = json_val
-            .get("score")
-            .and_then(|s| s.as_f64())
-            .unwrap_or(0.0)
-            .clamp(0.0, 1.0);
-        let claimed_passed = json_val
-            .get("passed")
-            .and_then(|p| p.as_bool())
-            .unwrap_or(score >= 0.7);
-        let passed = claimed_passed && score >= 0.7;
-        // Prompt templates historically used "reason"; accept both.
-        let reasoning = json_val
-            .get("reasoning")
-            .or_else(|| json_val.get("reason"))
-            .and_then(|r| r.as_str())
-            .unwrap_or("Evaluated by LLM Judge")
-            .to_string();
+        let pass_votes = outcomes.iter().filter(|(passed, _, _)| *passed).count();
+        let passed = pass_votes * 2 > outcomes.len();
+        let score =
+            outcomes.iter().map(|(_, score, _)| *score).sum::<f64>() / outcomes.len() as f64;
+        let min_score = outcomes
+            .iter()
+            .map(|(_, score, _)| *score)
+            .fold(f64::INFINITY, f64::min);
+        let max_score = outcomes
+            .iter()
+            .map(|(_, score, _)| *score)
+            .fold(f64::NEG_INFINITY, f64::max);
+        let reasoning = outcomes
+            .first()
+            .map(|(_, _, reason)| reason.clone())
+            .unwrap_or_default();
+        let details = serde_json::json!({
+            "score": score,
+            "passed": passed,
+            "reasoning": reasoning,
+            "judge_repeats": self.repeats,
+            "judge_pass_votes": pass_votes,
+            "judge_score_min": min_score,
+            "judge_score_max": max_score,
+            "judge_errors": judge_errors,
+        });
 
         Ok(EvaluationResult {
             passed,
             score,
-            reason: format!("LLM-Judge ({score:.2}/1.0): {reasoning}"),
+            reason: format!(
+                "LLM-Judge (mean {score:.2}/1.0, repeats={}, pass {pass_votes}/{}, range {min_score:.2}–{max_score:.2}): {reasoning}",
+                self.repeats,
+                outcomes.len()
+            ),
             dimensions: None,
-            details: Some(json_val),
-            prompt_tokens: usage.prompt_tokens,
-            completion_tokens: usage.completion_tokens,
-            cost_usd: cost,
+            details: Some(details),
+            prompt_tokens: total_prompt_tokens,
+            completion_tokens: total_completion_tokens,
+            cost_usd: total_cost,
         })
     }
 }

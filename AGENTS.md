@@ -123,7 +123,19 @@ cargo run --bin agent-bench -- verify -m <model> -t "<标称模型>" \
 
 判定逻辑：对多条不同内容的固定 prompt，比较“端点上报 `usage.prompt_tokens` − 候选 tokenizer 期望值”。**匹配的模型族会保持恒定偏移**；偏差随内容漂移＝tokenizer 不同（或中转在伪造 usage）。
 
-### 4.6 结果分析（valid-only / 错误分类）
+### 4.6 回归门禁（与基线对比）
+
+```bash
+agent-bench compare results/new/eval_results_*.json \
+  --baseline results/old/eval_results_*.json --max-regression-pp 2
+```
+
+共同题集上计算 baseline/current 准确率、Δpp、McNemar p 值、bootstrap 95% CI；
+Δpp < -阈值 且 p < 0.05 时退出码 3，可直接用于 CI。`--json` 输出结构化结果。
+
+污染检测：`python3 tools/contamination_check.py --dataset <jsonl> --corpus <dir>`。
+
+### 4.7 结果分析（valid-only / 错误分类）
 
 ```bash
 cargo run --bin agent-bench -- analyze results/<run>/eval_results_*.json \
@@ -132,7 +144,7 @@ cargo run --bin agent-bench -- analyze results/<run>/eval_results_*.json \
 
 替代历史上的 `scripts/valid_only_analysis.py`：输出 valid acc、coverage、逐数据集、逐题型、错误分类。
 
-### 4.7 端点性能测试
+### 4.8 端点性能测试
 
 ```bash
 agent-bench perf --base-url https://relay.example/v1 --model <model> \
@@ -144,7 +156,7 @@ agent-bench perf --base-url https://relay.example/v1 --model <model> \
 支持 `--rate` 固定 RPS、`--dataset` 真实 prompt、`--turns` 多轮上下文、`--cache-test` prefix cache 测试、`--warmup`、`--json-out`。
 TPOT 仍是 (E2E−TTFT)/(output_tokens−1) 的近似；ITL 由 SSE delta 时间戳计算。
 
-### 4.8 大屏
+### 4.9 大屏
 
 ```bash
 cargo run --bin agent-bench -- dashboard --port 5173 --results results/

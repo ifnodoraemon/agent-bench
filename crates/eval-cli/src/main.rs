@@ -199,6 +199,18 @@ enum Commands {
         /// Paths to result JSON files to compare
         #[arg(required = true, num_args = 1..)]
         result_files: Vec<String>,
+
+        /// Baseline result file: enables the regression gate
+        #[arg(long)]
+        baseline: Option<String>,
+
+        /// Fail when accuracy drops by more than this many percentage points
+        #[arg(long, default_value_t = 0.0)]
+        max_regression_pp: f64,
+
+        /// Emit the regression comparison as JSON
+        #[arg(long)]
+        json: bool,
     },
 
     /// Launch the interactive Vue 3 visualization dashboard server
@@ -383,8 +395,13 @@ async fn main() -> Result<()> {
             });
             commands::analyze::execute_analyze(result_file, paths, json, output_dir).await?;
         }
-        Commands::Compare { result_files } => {
-            commands::compare::execute_compare(result_files)?;
+        Commands::Compare {
+            result_files,
+            baseline,
+            max_regression_pp,
+            json,
+        } => {
+            commands::compare::execute_compare(result_files, baseline, max_regression_pp, json)?;
         }
         Commands::Dashboard {
             port,

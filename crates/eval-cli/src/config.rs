@@ -31,6 +31,13 @@ pub struct BenchGlobalConfig {
     /// The JSON result file always keeps the full text.
     #[serde(default = "default_max_output_chars")]
     pub max_output_chars: usize,
+    /// Independent judge calls per llm_judge case (majority vote).
+    #[serde(default = "default_judge_repeats")]
+    pub judge_repeats: u32,
+}
+
+fn default_judge_repeats() -> u32 {
+    1
 }
 
 fn default_max_output_chars() -> usize {
@@ -70,6 +77,7 @@ impl Default for BenchGlobalConfig {
             case_timeout_max_s: 900,
             case_timeout_retries: 2,
             max_output_chars: 2000,
+            judge_repeats: 1,
         }
     }
 }

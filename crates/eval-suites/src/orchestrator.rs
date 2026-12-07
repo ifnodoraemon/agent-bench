@@ -32,6 +32,8 @@ pub struct BenchmarkOrchestrator {
     case_timeout_max_secs: u64,
     /// Number of extra attempts after a timeout. Each retry doubles the budget.
     case_timeout_retries: u32,
+    /// Independent judge calls per llm_judge case (majority vote).
+    judge_repeats: usize,
     /// Optional checkpoint sink, invoked every 50 completed cases with
     /// `(model_id, model_name, results_so_far)` so long runs can be resumed
     /// after a crash or hard kill.
@@ -67,7 +69,13 @@ impl BenchmarkOrchestrator {
             case_timeout_max_secs: 900,
             case_timeout_retries: 2,
             case_progress: None,
+            judge_repeats: 1,
         }
+    }
+
+    pub fn with_judge_repeats(mut self, repeats: usize) -> Self {
+        self.judge_repeats = repeats.clamp(1, 9);
+        self
     }
 
     /// Register a checkpoint sink (called every 50 completed cases).
@@ -217,6 +225,7 @@ impl BenchmarkOrchestrator {
                 .max(1.0) as u64;
             let timeout_cap = self.case_timeout_max_secs.clamp(1, 900);
             let max_retries = self.case_timeout_retries;
+            let judge_repeats = self.judge_repeats;
 
             let task = tokio::spawn(async move {
                 if control.is_cancelled() {
@@ -263,6 +272,7 @@ impl BenchmarkOrchestrator {
                                     Arc::clone(&client_clone),
                                     judge_clone.clone(),
                                     case_for_attempt,
+                                    judge_repeats,
                                 ),
                             ),
                         ) => outcome,
@@ -350,6 +360,7 @@ impl BenchmarkOrchestrator {
         client: Arc<dyn ModelClient>,
         judge_client: Option<Arc<dyn ModelClient>>,
         test_case: TestCase,
+        judge_repeats: usize,
     ) -> anyhow::Result<CaseResult> {
         let start_time = Instant::now();
 
@@ -596,7 +607,7 @@ impl BenchmarkOrchestrator {
             }
             EvaluationType::LlmJudge => match judge_client.as_ref() {
                 Some(judge) => {
-                    LlmJudgeEvaluator::new(judge.clone())
+                    LlmJudgeEvaluator::new(judge.clone()).with_repeats(judge_repeats)
                         .evaluate(&test_case, &model_resp)
                         .await?
                 }

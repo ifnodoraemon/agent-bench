@@ -265,7 +265,8 @@ pub async fn execute_run(
         .with_case_timeout_limits(
             config.benchmark.case_timeout_max_s,
             config.benchmark.case_timeout_retries,
-        );
+        )
+        .with_judge_repeats(config.benchmark.judge_repeats as usize);
     if let Some(judge) = judge_client {
         orchestrator = orchestrator.with_judge(judge);
     }

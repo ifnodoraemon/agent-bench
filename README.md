@@ -125,7 +125,7 @@ python3 tools/build_public_datasets.py --out datasets
 cargo run --bin agent-bench -- validate datasets
 ```
 
-`[judge]` 是可选的；没有 judge 时：
+`[judge]` 是可选的；`judge_repeats = 3` 可让同一题判 3 次取多数并报告分数区间（暴露 judge 抖动）。没有 judge 时：
 - `llm_judge` 类型会失败并给出明确原因（不会回退到 exact_match）；
 - `agent_trajectory` 中依赖 criteria 的主观题按规则评分为 0；
 - 代码/数学等硬规则题仍可独立评测。
@@ -208,10 +208,15 @@ agent-bench perf \
 支持固定 RPS（`--rate`）、dataset 驱动 prompt（`--dataset`）、多轮上下文（`--turns`）、prefix cache 测试（`--cache-test`）、warmup、JSON 落盘。
 与 EvalScope 相比仍缺：服务端 GPU/显存/KV 指标（端点不暴露）。
 
-### 5. 历史结果与 Elo
+### 5. 历史结果、Elo 与回归门禁
 
 ```bash
+# 排行榜 / Elo
 cargo run --bin agent-bench -- compare results/
+
+# 回归门禁：与基线逐题对比，McNemar 显著性 + bootstrap CI；退化则退出码 3
+cargo run --bin agent-bench -- compare results/new/eval_results_*.json \
+  --baseline results/old/eval_results_*.json --max-regression-pp 2
 ```
 
 Elo 是“同题逐题比较”的粗略分，不是人类投票 Elo；不同运行集/不同题集之间的分数不可直接比较，且结果对题目顺序敏感。仅作参考。
@@ -328,6 +333,7 @@ agent-bench/
 - [docs/datasets-quality.md](docs/datasets-quality.md) — 数据集质量与来源说明
 - [docs/roadmap.md](docs/roadmap.md) — 基于历史评测任务的改进路线图
 - [docs/competitive-analysis.md](docs/competitive-analysis.md) — 竞品（EvalScope/Inspect/promptfoo/vLLM 等）与对齐清单
+- `tools/contamination_check.py` — 数据集与参考语料的 n-gram 重叠检测（污染信号）
 - [docs/sharing.md](docs/sharing.md) — 对外分享前检查清单
 - [docs/reports/](docs/reports/) — 实测报告（Kimi K3、DeepSeek-V4.1-Flash 等）
 - [CONTRIBUTING.md](CONTRIBUTING.md) — 贡献流程与评测器开发约定
