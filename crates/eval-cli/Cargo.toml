@@ -29,3 +29,6 @@ rand.workspace = true
 percent-encoding.workspace = true
 regex.workspace = true
 jsonschema.workspace = true
+futures-util.workspace = true
+eventsource-stream.workspace = true
+reqwest.workspace = true

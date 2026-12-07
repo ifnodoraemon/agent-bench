@@ -151,6 +151,18 @@ enum Commands {
         #[arg(long, default_value_t = 300)]
         timeout: u64,
 
+        /// Fixed request rate (req/s); omit for concurrency-limited mode
+        #[arg(long)]
+        rate: Option<f64>,
+
+        /// Use prompts from a JSONL dataset instead of synthetic text
+        #[arg(long)]
+        dataset: Option<String>,
+
+        /// Shuffle seed for --dataset
+        #[arg(long, default_value_t = 42)]
+        seed: u64,
+
         /// Write JSON metrics to this path
         #[arg(long)]
         json_out: Option<String>,
@@ -321,6 +333,9 @@ async fn main() -> Result<()> {
             input_tokens,
             warmup,
             timeout,
+            rate,
+            dataset,
+            seed,
             json_out,
         } => {
             commands::perf::execute_perf(
@@ -334,6 +349,9 @@ async fn main() -> Result<()> {
                 input_tokens,
                 warmup,
                 timeout,
+                rate,
+                dataset,
+                seed,
                 json_out,
             )
             .await?;
