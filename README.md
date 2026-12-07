@@ -194,6 +194,17 @@ agent-bench analyze results/<run>/eval_results_*.json --dataset datasets
 
 输出有效准确率、coverage、逐数据集/题型、错误分类（401/403、超时、5xx、沙箱），替代历史临时脚本。
 
+### 4.4 端点性能测试（独立于能力评测）
+
+```bash
+agent-bench perf \
+  --base-url https://relay.example/v1 --model deepseek-v4.1-flash \
+  --api-key env:MY_KEY --concurrency 1,8,32 --requests 16 --max-tokens 128
+```
+
+输出：P50/P90/P95/P99 延迟、TTFT、TPOT、单请求 TPS、聚合 tok/s、RPS、成功率；`--json-out` 可落盘。
+与 EvalScope 的 perf 相比，当前**缺少** chunk 级 ITL（用 TPOT 近似）、服务端 GPU 指标、固定 RPS 限速与 dataset 驱动压测。
+
 ### 5. 历史结果与 Elo
 
 ```bash

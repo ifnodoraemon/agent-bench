@@ -109,6 +109,53 @@ enum Commands {
         files: Vec<String>,
     },
 
+    /// Standalone endpoint performance test: latency/TTFT/TPOT/TPS/RPS across concurrency levels
+    Perf {
+        /// OpenAI-compatible base URL, e.g. https://host/v1
+        #[arg(long)]
+        base_url: String,
+
+        /// Model id to send
+        #[arg(long)]
+        model: String,
+
+        /// API key, or env:NAME
+        #[arg(long)]
+        api_key: String,
+
+        /// Protocol: openai_chat | openai_response | anthropic | gemini
+        #[arg(long, default_value = "openai_chat")]
+        protocol: String,
+
+        /// Comma-separated concurrency levels
+        #[arg(long, default_value = "1,8,32")]
+        concurrency: String,
+
+        /// Requests per level
+        #[arg(long, default_value_t = 16)]
+        requests: usize,
+
+        /// max_tokens per request
+        #[arg(long, default_value_t = 128)]
+        max_tokens: u32,
+
+        /// Approximate input tokens (synthetic prompt)
+        #[arg(long, default_value_t = 128)]
+        input_tokens: usize,
+
+        /// Warmup requests before measuring
+        #[arg(long, default_value_t = 1)]
+        warmup: usize,
+
+        /// Per-request timeout in seconds
+        #[arg(long, default_value_t = 300)]
+        timeout: u64,
+
+        /// Write JSON metrics to this path
+        #[arg(long)]
+        json_out: Option<String>,
+    },
+
     /// Analyze saved results: valid-only accuracy, coverage, error taxonomy, per-dataset breakdown
     Analyze {
         /// Existing eval_results_*.json file
@@ -262,6 +309,34 @@ async fn main() -> Result<()> {
         }
         Commands::Validate { files } => {
             commands::validate::execute_validate(files)?;
+        }
+        Commands::Perf {
+            base_url,
+            model,
+            api_key,
+            protocol,
+            concurrency,
+            requests,
+            max_tokens,
+            input_tokens,
+            warmup,
+            timeout,
+            json_out,
+        } => {
+            commands::perf::execute_perf(
+                base_url,
+                model,
+                api_key,
+                protocol,
+                concurrency,
+                requests,
+                max_tokens,
+                input_tokens,
+                warmup,
+                timeout,
+                json_out,
+            )
+            .await?;
         }
         Commands::Analyze {
             result_file,

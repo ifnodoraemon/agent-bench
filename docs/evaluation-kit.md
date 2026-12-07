@@ -113,3 +113,16 @@ cargo run --bin agent-bench -- analyze results/remote/<run>/benchmark/eval_resul
 ```
 
 输出 `analysis.md` / `analysis.json`，口径与历史 `valid_only_analysis.py` 一致。
+
+## 10. 性能测试（可选）
+
+能力评测之外，可单独测端点性能：
+
+```bash
+agent-bench perf \
+  --base-url https://relay.example/v1 --model deepseek-v4.1-flash \
+  --api-key env:MY_KEY --concurrency 1,8,32 --requests 16 --max-tokens 128 \
+  --json-out perf.json
+```
+
+输出延迟 P50/P90/P95/P99、TTFT、TPOT、单请求 TPS、聚合 tok/s、RPS、成功率；建议先跑 `--concurrency 1,8` 观察限流，再决定正式并发。

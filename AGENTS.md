@@ -132,7 +132,18 @@ cargo run --bin agent-bench -- analyze results/<run>/eval_results_*.json \
 
 替代历史上的 `scripts/valid_only_analysis.py`：输出 valid acc、coverage、逐数据集、逐题型、错误分类。
 
-### 4.7 大屏
+### 4.7 端点性能测试
+
+```bash
+agent-bench perf --base-url https://relay.example/v1 --model <model> \
+  --api-key env:KEY --concurrency 1,8,32 --requests 16 --max-tokens 128 \
+  --json-out perf.json
+```
+
+指标：延迟分位数（P50/90/95/99）、TTFT、TPOT、单请求 TPS、聚合 tok/s、RPS、成功率。
+TPOT = (E2E − TTFT)/(output_tokens − 1) 是近似值；chunk 级 ITL 尚未实现。
+
+### 4.8 大屏
 
 ```bash
 cargo run --bin agent-bench -- dashboard --port 5173 --results results/

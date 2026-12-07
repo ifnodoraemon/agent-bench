@@ -2,6 +2,7 @@ pub mod analyze;
 pub mod compare;
 pub mod dashboard;
 pub mod init;
+pub mod perf;
 pub mod rescore;
 pub mod run;
 pub mod validate;
