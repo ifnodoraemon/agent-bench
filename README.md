@@ -205,6 +205,8 @@ agent-bench perf \
 ```
 
 输出：P50/P90/P95/P99 延迟、TTFT、**chunk 级 ITL**、TPOT、单请求 TPS、聚合 tok/s、RPS、成功率、**缓存命中率 / 冷热 TTFT**、均值 95% CI。
+
+缓存命中率仅按成功且同时上报有效 prompt/cached token 的请求加权；JSON 同时给出上报请求数和分母，缺失显示为 null，非 0%。冷/热 TTFT 为明确零/非零缓存样本的 P50，无对应样本则未知。TTFT 从首个 reasoning 或 content delta 计量，并非仅首个可见答案。
 支持固定 RPS（`--rate`）、dataset 驱动 prompt（`--dataset`）、多轮上下文（`--turns`）、prefix cache 测试（`--cache-test`）、warmup、JSON 落盘。
 与 EvalScope 相比仍缺：服务端 GPU/显存/KV 指标（端点不暴露）。
 

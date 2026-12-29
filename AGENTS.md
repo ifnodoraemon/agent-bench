@@ -153,6 +153,8 @@ agent-bench perf --base-url https://relay.example/v1 --model <model> \
 ```
 
 指标：延迟分位数（P50/90/95/99）、TTFT、chunk 级 ITL、TPOT、单请求 TPS、聚合 tok/s、RPS、成功率、缓存命中率、冷/热 TTFT、均值 95% CI。
+
+缓存命中率仅按成功且同时上报有效 prompt/cached token 的请求加权；JSON 同时给出上报请求数和分母，缺失显示为 null，非 0%。冷/热 TTFT 为明确零/非零缓存样本的 P50，无对应样本则未知。TTFT 从首个 reasoning 或 content delta 计量，并非仅首个可见答案。
 支持 `--rate` 固定 RPS、`--dataset` 真实 prompt、`--turns` 多轮上下文、`--cache-test` prefix cache 测试、`--warmup`、`--json-out`。
 TPOT 仍是 (E2E−TTFT)/(output_tokens−1) 的近似；ITL 由 SSE delta 时间戳计算。
 
